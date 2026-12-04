@@ -1,0 +1,16 @@
+# Portainer: web GUI for every stack and container on nautilus.
+# Stacks are deployed from this repo (bin/stack up <name>); Portainer
+# shows them, and is where you look at logs, restart, open a console,
+# or re-pull images. Edits to compose files go through git.
+name: portainer
+services:
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      # LAN / admin VPN only. Caddy will front it as portainer.home.<domain>.
+      - "${LAN_IP:?set LAN_IP in .env}:9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /srv/appdata/portainer:/data

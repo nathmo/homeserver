@@ -1,0 +1,12 @@
+# Secrets and per-install values never go in git
+.env
+*.env
+!*.env.example
+!.env.example
+*.key
+*.passphrase
+*.pem
+secrets/
+# Local leftovers
+*.swp
+.DS_Store

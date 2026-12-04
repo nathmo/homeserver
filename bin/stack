@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Usage: bin/stack up|down|pull|logs|ps <name>|all
+# Runs docker compose for one stack (stacks/<name>) or all of them,
+# always with that stack's own .env file.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+action=${1:?up|down|pull|logs|ps}; target=${2:?stack name or all}
+run() {
+  local dir=stacks/$1
+  [[ -f $dir/compose.yaml ]] || { echo "no stack: $1" >&2; return 1; }
+  [[ -f $dir/.env ]] || { echo "$dir/.env missing: copy .env.example and fill it" >&2; return 1; }
+  case $action in
+    up)   docker compose --project-directory "$dir" --env-file "$dir/.env" up -d ;;
+    down) docker compose --project-directory "$dir" --env-file "$dir/.env" down ;;
+    pull) docker compose --project-directory "$dir" --env-file "$dir/.env" pull ;;
+    logs) docker compose --project-directory "$dir" --env-file "$dir/.env" logs --tail=100 ;;
+    ps)   docker compose --project-directory "$dir" --env-file "$dir/.env" ps ;;
+    *) echo "unknown action $action" >&2; exit 1 ;;
+  esac
+}
+if [[ $target == all ]]; then
+  for d in stacks/*/; do run "$(basename "$d")"; done
+else
+  run "$target"
+fi
