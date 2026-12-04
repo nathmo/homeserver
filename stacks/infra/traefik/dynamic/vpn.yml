@@ -1,0 +1,10 @@
+# wg-easy web UIs (one per shared app). They listen on the LAN IP only.
+http:
+  routers:
+    vpn-jellyfin:  { rule: "Host(`vpn-jellyfin.home.aperture.blue`)",  service: vpn-jellyfin }
+    vpn-immich:    { rule: "Host(`vpn-immich.home.aperture.blue`)",    service: vpn-immich }
+    vpn-minecraft: { rule: "Host(`vpn-minecraft.home.aperture.blue`)", service: vpn-minecraft }
+  services:
+    vpn-jellyfin:  { loadBalancer: { servers: [{ url: "http://192.168.3.10:51881" }] } }
+    vpn-immich:    { loadBalancer: { servers: [{ url: "http://192.168.3.10:51882" }] } }
+    vpn-minecraft: { loadBalancer: { servers: [{ url: "http://192.168.3.10:51884" }] } }

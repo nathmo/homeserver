@@ -2,7 +2,12 @@
 # No ports are published. Set MINECRAFT_EULA=TRUE once you accept the Minecraft EULA.
 name: minecraft
 networks:
-  minecraft: {}
+  minecraft: {}   # internet access (downloads Paper and plugins)
+  share:   # internal: only the gateway and the app front(s); no route anywhere
+    internal: true
+    ipam: { config: [{ subnet: 172.30.84.0/24 }] }
+  edge:    # only to publish the gateway's ports
+    ipam: { config: [{ subnet: 172.31.84.0/24 }] }
 services:
   minecraft:
     image: itzg/minecraft-server:2026.11.1
@@ -21,4 +26,45 @@ services:
       ENABLE_WHITELIST: "FALSE"
       SPIGET_RESOURCES: ""      # add the login plugin id here (AuthMe-style) before inviting anyone
     volumes: [/mnt/data/games/minecraft:/data]
-    networks: [minecraft]
+    networks:
+      minecraft: {}
+      share: { ipv4_address: 172.30.84.10 }
+
+  wg-minecraft:
+    # Friends: Minecraft server at 10.84.0.1 (port 25565)
+    # Web UI: https://vpn-minecraft.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
+    image: ghcr.io/wg-easy/wg-easy:15.5.0
+    container_name: wg-minecraft
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c", "/wg-guard.sh start && exec docker-entrypoint.sh /usr/bin/dumb-init node server/index.mjs"]
+    environment:
+      PORT: 51884
+      HOST: 172.31.84.2                # web UI not listening on the tunnel
+      DISABLE_IPV6: "true"
+      DISABLE_VERSION_CHECK: "true"
+      INIT_ENABLED: "true"
+      INIT_USERNAME: admin
+      INIT_PASSWORD: ${WG_ADMIN_PASSWORD}
+      INIT_HOST: ${WG_PUBLIC_HOST}
+      INIT_PORT: 51824
+      INIT_IPV4_CIDR: 10.84.0.0/24
+      INIT_IPV6_CIDR: fdcc:84::/64
+      INIT_ALLOWED_IPS: 10.84.0.1/32      # clients route only the gateway, not their internet
+      WG_CIDR: 10.84.0.0/24
+      WG_GW: 10.84.0.1
+      SHARE_CIDR: 172.30.84.0/24
+      FORWARDS: "25565>172.30.84.10:25565"
+    volumes:
+      - /srv/appdata/minecraft/wg:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+      - /srv/homelab/host/wg/wg-guard.sh:/wg-guard.sh:ro
+    cap_add: [NET_ADMIN, SYS_MODULE]
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.src_valid_mark: 1
+    ports:
+      - "${LAN_IP}:51824:51824/udp"   # router forwards this UDP port from the internet
+      - "${LAN_IP}:51884:51884/tcp" # web UI, LAN only (Traefik: vpn-minecraft.)
+    networks:
+      edge:  { ipv4_address: 172.31.84.2 }
+      share: { ipv4_address: 172.30.84.2 }

@@ -3,6 +3,11 @@
 name: jellyfin
 networks:
   proxy-jellyfin: { external: true }
+  share:   # internal: only the gateway and the app front(s); no route anywhere
+    internal: true
+    ipam: { config: [{ subnet: 172.30.81.0/24 }] }
+  edge:    # only to publish the gateway's ports
+    ipam: { config: [{ subnet: 172.31.81.0/24 }] }
 services:
   jellyfin:
     image: jellyfin/jellyfin:12.4
@@ -21,7 +26,9 @@ services:
       resources:
         reservations:
           devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
-    networks: [proxy-jellyfin]
+    networks:
+      proxy-jellyfin: {}
+      share: { ipv4_address: 172.30.81.10 }
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy-jellyfin
@@ -36,9 +43,50 @@ services:
       TZ: ${TZ}
     volumes:
       - /srv/appdata/jellyfin/seerr:/app/config
-    networks: [proxy-jellyfin]
+    networks:
+      proxy-jellyfin: {}
+      share: { ipv4_address: 172.30.81.11 }
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy-jellyfin
       traefik.http.routers.seerr.rule: Host(`requests.${DOMAIN}`)
       traefik.http.services.seerr.loadbalancer.server.port: "5055"
+
+  wg-jellyfin:
+    # Friends & grandparents: Jellyfin at http://10.81.0.1, requests at http://10.81.0.1:5055
+    # Web UI: https://vpn-jellyfin.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
+    image: ghcr.io/wg-easy/wg-easy:15.5.0
+    container_name: wg-jellyfin
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c", "/wg-guard.sh start && exec docker-entrypoint.sh /usr/bin/dumb-init node server/index.mjs"]
+    environment:
+      PORT: 51881
+      HOST: 172.31.81.2                # web UI not listening on the tunnel
+      DISABLE_IPV6: "true"
+      DISABLE_VERSION_CHECK: "true"
+      INIT_ENABLED: "true"
+      INIT_USERNAME: admin
+      INIT_PASSWORD: ${WG_ADMIN_PASSWORD}
+      INIT_HOST: ${WG_PUBLIC_HOST}
+      INIT_PORT: 51821
+      INIT_IPV4_CIDR: 10.81.0.0/24
+      INIT_IPV6_CIDR: fdcc:81::/64
+      INIT_ALLOWED_IPS: 10.81.0.1/32      # clients route only the gateway, not their internet
+      WG_CIDR: 10.81.0.0/24
+      WG_GW: 10.81.0.1
+      SHARE_CIDR: 172.30.81.0/24
+      FORWARDS: "80>172.30.81.10:8096 5055>172.30.81.11:5055"
+    volumes:
+      - /srv/appdata/jellyfin/wg:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+      - /srv/homelab/host/wg/wg-guard.sh:/wg-guard.sh:ro
+    cap_add: [NET_ADMIN, SYS_MODULE]
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.src_valid_mark: 1
+    ports:
+      - "${LAN_IP}:51821:51821/udp"   # router forwards this UDP port from the internet
+      - "${LAN_IP}:51881:51881/tcp" # web UI, LAN only (Traefik: vpn-jellyfin.)
+    networks:
+      edge:  { ipv4_address: 172.31.81.2 }
+      share: { ipv4_address: 172.30.81.2 }

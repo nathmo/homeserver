@@ -1,0 +1,11 @@
+[Unit]
+Description=Host firewall backstop for WireGuard gateways
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/srv/homelab/host/bin/wg-host-guard
+[Install]
+WantedBy=docker.service

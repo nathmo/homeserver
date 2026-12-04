@@ -1,0 +1,16 @@
+#!/bin/sh
+# Host-side backstop for the WireGuard gateways. Their "edge" networks live in
+# 172.31.80.0/20. Nothing there may OPEN a connection: not to the host
+# (SSH, Home Assistant, ...), not to other containers, not to the internet.
+# Replies (published UDP port, web UI) are allowed.
+set -eu
+EDGE=172.31.80.0/20
+for c in DOCKER-USER INPUT; do
+  ch=HOMELAB-WG-$( [ $c = INPUT ] && echo IN || echo FWD )
+  iptables -N $ch 2>/dev/null || iptables -F $ch
+  iptables -A $ch -s $EDGE -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+  iptables -A $ch -s $EDGE -j DROP
+  while iptables -D $c -j $ch 2>/dev/null; do :; done
+  iptables -I $c 1 -j $ch
+done
+echo "wg-host-guard: rules in place"

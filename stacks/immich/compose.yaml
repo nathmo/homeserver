@@ -4,6 +4,11 @@ name: immich
 networks:
   proxy-immich: { external: true }
   internal: {}
+  share:   # internal: only the gateway and the app front(s); no route anywhere
+    internal: true
+    ipam: { config: [{ subnet: 172.30.82.0/24 }] }
+  edge:    # only to publish the gateway's ports
+    ipam: { config: [{ subnet: 172.31.82.0/24 }] }
 services:
   immich-server:
     container_name: immich_server
@@ -19,7 +24,10 @@ services:
       - /mnt/data/photos/immich:/data
       - /mnt/data/photos/archive:/mnt/archive:ro
       - /etc/localtime:/etc/localtime:ro
-    networks: [proxy-immich, internal]
+    networks:
+      proxy-immich: {}
+      internal: {}
+      share: { ipv4_address: 172.30.82.10 }
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy-immich
@@ -60,3 +68,42 @@ services:
     shm_size: 128mb
     networks: [internal]
     labels: { homelab.pgdump: "true" }
+
+  wg-immich:
+    # Shared photos: Immich at http://10.82.0.1
+    # Web UI: https://vpn-immich.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
+    image: ghcr.io/wg-easy/wg-easy:15.5.0
+    container_name: wg-immich
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c", "/wg-guard.sh start && exec docker-entrypoint.sh /usr/bin/dumb-init node server/index.mjs"]
+    environment:
+      PORT: 51882
+      HOST: 172.31.82.2                # web UI not listening on the tunnel
+      DISABLE_IPV6: "true"
+      DISABLE_VERSION_CHECK: "true"
+      INIT_ENABLED: "true"
+      INIT_USERNAME: admin
+      INIT_PASSWORD: ${WG_ADMIN_PASSWORD}
+      INIT_HOST: ${WG_PUBLIC_HOST}
+      INIT_PORT: 51822
+      INIT_IPV4_CIDR: 10.82.0.0/24
+      INIT_IPV6_CIDR: fdcc:82::/64
+      INIT_ALLOWED_IPS: 10.82.0.1/32      # clients route only the gateway, not their internet
+      WG_CIDR: 10.82.0.0/24
+      WG_GW: 10.82.0.1
+      SHARE_CIDR: 172.30.82.0/24
+      FORWARDS: "80>172.30.82.10:2283"
+    volumes:
+      - /srv/appdata/immich/wg:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+      - /srv/homelab/host/wg/wg-guard.sh:/wg-guard.sh:ro
+    cap_add: [NET_ADMIN, SYS_MODULE]
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.src_valid_mark: 1
+    ports:
+      - "${LAN_IP}:51822:51822/udp"   # router forwards this UDP port from the internet
+      - "${LAN_IP}:51882:51882/tcp" # web UI, LAN only (Traefik: vpn-immich.)
+    networks:
+      edge:  { ipv4_address: 172.31.82.2 }
+      share: { ipv4_address: 172.30.82.2 }
