@@ -1,0 +1,86 @@
+# Matrix: Synapse (federation OFF, no public registration), Element web,
+# and mautrix bridges that pull WhatsApp / Signal / Messenger+Instagram /
+# Discord (/ Telegram) conversations into one Matrix account per person.
+# First install: stacks/matrix/setup.sh (generates configs), then deploy.
+# Users: @name:aperture.blue, homeserver https://matrix.home.aperture.blue
+name: matrix
+networks:
+  proxy: { external: true }
+  internal: {}
+x-bridge: &bridge
+  restart: unless-stopped
+  depends_on: [synapse]
+  networks: [internal]
+services:
+  synapse:
+    image: ghcr.io/element-hq/synapse:v1.166.0
+    container_name: synapse
+    restart: unless-stopped
+    depends_on: [matrix-db]
+    environment:
+      SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
+      UID: 991
+      GID: 991
+    volumes:
+      - /srv/appdata/matrix/synapse:/data
+    networks: [proxy, internal]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.matrix.rule: Host(`matrix.${DOMAIN}`)
+      traefik.http.services.matrix.loadbalancer.server.port: "8008"
+  matrix-db:
+    image: postgres:17.12
+    container_name: matrix-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: synapse
+      POSTGRES_PASSWORD: ${MATRIX_DB_PASSWORD}
+      POSTGRES_DB: synapse
+      POSTGRES_INITDB_ARGS: --encoding=UTF-8 --lc-collate=C --lc-ctype=C
+    volumes:
+      - /srv/appdata/matrix/postgres:/var/lib/postgresql/data
+      - /srv/homelab/stacks/matrix/initdb.sh:/docker-entrypoint-initdb.d/bridges.sh:ro
+    networks: [internal]
+    labels: { homelab.pgdump: "true" }
+  element:
+    image: vectorim/element-web:v1.12.36
+    container_name: element
+    restart: unless-stopped
+    volumes:
+      - /srv/homelab/stacks/matrix/element/config.json:/app/config.json:ro
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.element.rule: Host(`chat.${DOMAIN}`)
+      traefik.http.services.element.loadbalancer.server.port: "80"
+
+  mautrix-whatsapp:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/whatsapp:v0.2611.0
+    container_name: mautrix-whatsapp
+    volumes: [/srv/appdata/matrix/bridges/whatsapp:/data]
+  mautrix-signal:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/signal:v0.2611.0
+    container_name: mautrix-signal
+    volumes: [/srv/appdata/matrix/bridges/signal:/data]
+  mautrix-meta:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/meta:v0.2611.0
+    container_name: mautrix-meta
+    volumes: [/srv/appdata/matrix/bridges/meta:/data]
+  mautrix-discord:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/discord:v0.7.7
+    container_name: mautrix-discord
+    volumes: [/srv/appdata/matrix/bridges/discord:/data]
+  mautrix-telegram:
+    # Needs a Telegram API id/hash (my.telegram.org > API development tools):
+    # bin/set-secret matrix TELEGRAM_API_ID TELEGRAM_API_HASH, re-run setup.sh telegram,
+    # then add the variable COMPOSE_PROFILES=telegram to this stack.
+    <<: *bridge
+    profiles: [telegram]
+    image: dock.mau.dev/mautrix/telegram:v0.2611.0
+    container_name: mautrix-telegram
+    volumes: [/srv/appdata/matrix/bridges/telegram:/data]

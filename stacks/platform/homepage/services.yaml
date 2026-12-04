@@ -6,12 +6,11 @@
     - VPN profiles:  { href: https://vpn-jellyfin.home.aperture.blue, icon: wireguard.svg, description: "Add / revoke friends · stack jellyfin", server: local, container: wg-jellyfin }
     - Jellyfin:      { href: https://jellyfin.home.aperture.blue, icon: jellyfin.svg, description: "jellyfin.home.aperture.blue · friends: http://10.81.0.1", server: local, container: jellyfin }
     - Seerr:         { href: https://requests.home.aperture.blue, icon: jellyseerr.svg, description: "requests.home.aperture.blue · friends: http://10.81.0.1:5055", server: local, container: seerr }
-    - Downloads (friend manages them through this VPN, login required):
-        - Prowlarr:  { href: https://prowlarr.home.aperture.blue, icon: prowlarr.svg, description: "Indexers · stack arr · friend: http://10.81.0.1:9696", server: local, container: prowlarr }
-        - SABnzbd:   { href: https://sabnzbd.home.aperture.blue, icon: sabnzbd.svg, description: "Usenet · stack arr · friend: http://10.81.0.1:8080", server: local, container: sabnzbd }
-        - Sonarr:    { href: https://sonarr.home.aperture.blue, icon: sonarr.svg, description: "Series · stack arr · friend: http://10.81.0.1:8989", server: local, container: sonarr }
-        - Radarr:    { href: https://radarr.home.aperture.blue, icon: radarr.svg, description: "Films · stack arr · friend: http://10.81.0.1:7878", server: local, container: radarr }
-        - Bazarr:    { href: https://bazarr.home.aperture.blue, icon: bazarr.svg, description: "Subtitles · stack arr · friend: http://10.81.0.1:6767", server: local, container: bazarr }
+    - Prowlarr:      { href: https://prowlarr.home.aperture.blue, icon: prowlarr.svg, description: "Indexers · stack arr · VPN: http://10.81.0.1:9696", server: local, container: prowlarr }
+    - SABnzbd:       { href: https://sabnzbd.home.aperture.blue, icon: sabnzbd.svg, description: "Usenet · stack arr · VPN: http://10.81.0.1:8080", server: local, container: sabnzbd }
+    - Sonarr:        { href: https://sonarr.home.aperture.blue, icon: sonarr.svg, description: "Series · stack arr · VPN: http://10.81.0.1:8989", server: local, container: sonarr }
+    - Radarr:        { href: https://radarr.home.aperture.blue, icon: radarr.svg, description: "Films · stack arr · VPN: http://10.81.0.1:7878", server: local, container: radarr }
+    - Bazarr:        { href: https://bazarr.home.aperture.blue, icon: bazarr.svg, description: "Subtitles · stack arr · VPN: http://10.81.0.1:6767", server: local, container: bazarr }
 
 - Immich VPN · shared photos (UDP 51822):
     - VPN profiles:  { href: https://vpn-immich.home.aperture.blue, icon: wireguard.svg, description: "Add / revoke people · stack immich", server: local, container: wg-immich }
