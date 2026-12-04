@@ -20,6 +20,32 @@ sudo reboot
 nvidia-smi                                  # must list the RTX 3060
 ```
 
+## 1b. Static IP
+
+nautilus lives at **192.168.3.10** (gateway and DNS 192.168.3.1). Keep that
+address out of the router's DHCP range.
+
+Write `/etc/netplan/50-cloud-init.yaml` (mode 600) with:
+
+```yaml
+network:
+  version: 2
+  ethernets:
+    eno2:
+      dhcp4: false
+      addresses: [192.168.3.10/24]
+      routes:
+        - to: default
+          via: 192.168.3.1
+      nameservers:
+        addresses: [192.168.3.1]
+```
+
+```sh
+sudo chmod 600 /etc/netplan/50-cloud-init.yaml
+sudo netplan try      # press Enter within 120 s to keep it, otherwise it rolls back
+```
+
 ## 2. Docker + NVIDIA container toolkit + ZFS tools
 
 Docker comes from Ubuntu's own packages, so `unattended-upgrades` patches it.
