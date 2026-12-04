@@ -1,7 +1,7 @@
-# Paper server, offline mode (cracked clients) => reachable ONLY through wg-minecraft.
-# No ports are published. Set MINECRAFT_EULA=TRUE once you accept the Minecraft EULA.
+# Minecraft (Paper 26.3) + Dynmap + Chunky + LoginTo, File Browser, and its VPN gateway.
 name: minecraft
 networks:
+  proxy: { external: true }
   minecraft: {}   # internet access (downloads Paper and plugins)
   share:   # internal: only the gateway and the app front(s); no route anywhere
     internal: true
@@ -10,28 +10,70 @@ networks:
     ipam: { config: [{ subnet: 172.31.84.0/24 }] }
 services:
   minecraft:
+    # Paper 26.3, offline mode (cracked clients allowed) => players must /register and /login (LoginTo).
+    # Reachable ONLY through wg-minecraft (no published port). Settings below are Portainer
+    # variables: edit them in Portainer > Stacks > minecraft > Environment, then "Update the stack".
     image: itzg/minecraft-server:2026.11.1
     container_name: minecraft
     restart: unless-stopped
     tty: true
-    stdin_open: true
+    stdin_open: true          # Portainer > Containers > minecraft > Attach = live server console
     environment:
       EULA: ${MINECRAFT_EULA:-FALSE}
       TYPE: PAPER
+      VERSION: "26.3"
       ONLINE_MODE: "FALSE"
-      MEMORY: 6G
+      MEMORY: ${MC_MEMORY:-6G}
       UID: 1000
       GID: 1000
       TZ: ${TZ}
-      ENABLE_WHITELIST: "FALSE"
-      SPIGET_RESOURCES: ""      # add the login plugin id here (AuthMe-style) before inviting anyone
+      MOTD: ${MC_MOTD:-nautilus}
+      DIFFICULTY: ${MC_DIFFICULTY:-normal}
+      MAX_PLAYERS: ${MC_MAX_PLAYERS:-20}
+      VIEW_DISTANCE: ${MC_VIEW_DISTANCE:-12}
+      OPS: ${MC_OPS:-}                       # admins, comma-separated player names
+      ENABLE_WHITELIST: ${MC_WHITELIST:-FALSE}
+      WHITELIST: ${MC_WHITELIST_PLAYERS:-}
+      MAX_WORLD_SIZE: ${MC_WORLD_RADIUS:-4096}   # hard limit (radius, blocks)
+      # Plugins: Dynmap (web map), Chunky (pre-generation), LoginTo (passwords for cracked clients)
+      PLUGINS: https://github.com/webbukkit/dynmap/releases/download/ce-3.9.0/Dynmap-CE-3.9.0-spigot.jar
+      MODRINTH_PROJECTS: |
+        chunky
+        login-to
+      # Square world border centred on 0,0, same size as the pre-generated area.
+      RCON_CMDS_STARTUP: |
+        worldborder center 0 0
+        worldborder set ${MC_BORDER_DIAMETER:-8192}
     volumes: [/mnt/data/games/minecraft:/data]
     networks:
       minecraft: {}
       share: { ipv4_address: 172.30.84.10 }
+      proxy: {}
+    labels:
+      # Dynmap web map for the household (friends: http://10.84.0.1 through the VPN)
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.mcmap.rule: Host(`map.${DOMAIN}`)
+      traefik.http.services.mcmap.loadbalancer.server.port: "8123"
+
+  minecraft-files:
+    # Web file manager for the server folder: plugin configs, server.properties, worlds.
+    image: filebrowser/filebrowser:v2.63.23
+    container_name: minecraft-files
+    restart: unless-stopped
+    user: 1000:1000
+    command: ["--root", "/srv", "--database", "/database/filebrowser.db", "--address", "0.0.0.0", "--port", "80"]
+    volumes:
+      - /mnt/data/games/minecraft:/srv
+      - /srv/appdata/minecraft/filebrowser:/database
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.mcfiles.rule: Host(`mc-files.${DOMAIN}`)
+      traefik.http.services.mcfiles.loadbalancer.server.port: "80"
 
   wg-minecraft:
-    # Friends: Minecraft server at 10.84.0.1 (port 25565)
+    # Friends: Minecraft server 10.84.0.1 (port 25565), live map http://10.84.0.1
     # Web UI: https://vpn-minecraft.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
     image: ghcr.io/wg-easy/wg-easy:15.5.0
     container_name: wg-minecraft
@@ -53,7 +95,7 @@ services:
       WG_CIDR: 10.84.0.0/24
       WG_GW: 10.84.0.1
       SHARE_CIDR: 172.30.84.0/24
-      FORWARDS: "25565>172.30.84.10:25565"
+      FORWARDS: "25565>172.30.84.10:25565 80>172.30.84.10:8123"
     volumes:
       - /srv/appdata/minecraft/wg:/etc/wireguard
       - /lib/modules:/lib/modules:ro
