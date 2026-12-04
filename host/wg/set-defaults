@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Usage: host/wg/set-defaults <jellyfin|immich|minecraft>
+# Sets wg-easy's defaults for NEW client configs (safe to re-run):
+#   - no DNS pushed (a friend's phone keeps its own DNS and internet)
+#   - AllowedIPs = only the gateway's tunnel IP
+#   - keepalive 25 s (devices behind home routers stay reachable)
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+S=${1:?stack}; C=wg-$S
+LAN=$(grep ^LAN_IP= stacks/$S/.env | cut -d= -f2)
+PW=$(grep ^WG_ADMIN_PASSWORD= stacks/$S/.env | cut -d= -f2)
+envof() { docker inspect $C -f '{{range .Config.Env}}{{println .}}{{end}}' | grep "^$1=" | cut -d= -f2-; }
+API=http://$LAN:$(envof PORT)/api
+cur=$(curl -fsS -u "admin:$PW" $API/admin/userconfig)
+new=$(echo "$cur" | jq --arg gw "$(envof WG_GW)/32" '{host, port, defaultMtu, defaultPersistentKeepalive: 25,
+  defaultGeneratePreSharedKey: true, defaultDns: [], defaultAllowedIps: [$gw], defaultJC, defaultJMin,
+  defaultJMax, defaultI1, defaultI2, defaultI3, defaultI4, defaultI5}')
+curl -fsS -u "admin:$PW" -H 'Content-Type: application/json' -X POST $API/admin/userconfig -d "$new" >/dev/null
+curl -fsS -u "admin:$PW" $API/admin/userconfig | jq -c '{host, port, defaultDns, defaultAllowedIps, defaultPersistentKeepalive}'

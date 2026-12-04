@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Usage: host/wg/isolation-test <jellyfin|immich|minecraft>
+# Creates two throwaway peers on that gateway, connects them from containers
+# with a HOSTILE config (AllowedIPs 0.0.0.0/0, i.e. trying to reach everything),
+# checks that only the app port(s) answer, then deletes the peers.
+# Exit code 0 = isolation holds. Run after any change to a gateway.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+S=${1:?stack}; C=wg-$S
+LAN=$(grep ^LAN_IP= stacks/$S/.env | cut -d= -f2)
+PW=$(grep ^WG_ADMIN_PASSWORD= stacks/$S/.env | cut -d= -f2)
+envof() { docker inspect $C -f '{{range .Config.Env}}{{println .}}{{end}}' | grep "^$1=" | cut -d= -f2-; }
+UIPORT=$(envof PORT); WGPORT=$(envof INIT_PORT); GW=$(envof WG_GW); FWD=$(envof FORWARDS)
+API=http://$LAN:$UIPORT/api; A=(-fsS -u "admin:$PW")
+fail=0; ids=()
+cleanup() { for id in "${ids[@]}"; do curl "${A[@]}" -X DELETE "$API/client/$id" >/dev/null; done
+            docker rm -f wgtest-a wgtest-b >/dev/null 2>&1; }
+trap cleanup EXIT
+
+peer() { # name -> starts container wgtest-<name> connected with a hostile config, prints tunnel IP
+  local id; id=$(curl "${A[@]}" -H 'Content-Type: application/json' -X POST "$API/client" \
+      -d "{\"name\":\"isolation-test-$1\",\"expiresAt\":null}" | jq -r .clientId); ids+=("$id")
+  curl "${A[@]}" "$API/client/$id/configuration" \
+    | sed -E "s|^AllowedIPs.*|AllowedIPs = 0.0.0.0/0|; s|^Endpoint.*|Endpoint = $LAN:$WGPORT|; /^DNS/d" > /tmp/wgtest-$1.conf
+  docker run -d --name wgtest-$1 --cap-add NET_ADMIN --sysctl net.ipv4.conf.all.src_valid_mark=1 \
+    -v /tmp/wgtest-$1.conf:/etc/wireguard/wg0.conf:ro alpine:3.22 sh -c \
+    'apk add -q wireguard-tools-wg-quick curl iptables iproute2 netcat-openbsd >/dev/null && sed -i "s/sysctl -q net.ipv4.conf.all.src_valid_mark=1/true/" /usr/bin/wg-quick && wg-quick up wg0 >/dev/null 2>&1 && touch /up && sleep 600' >/dev/null
+  for i in $(seq 1 60); do docker exec wgtest-$1 test -f /up 2>/dev/null && break; sleep 1; done
+  docker exec wgtest-$1 ip -4 -o addr show wg0 | awk '{print $4}' | cut -d/ -f1
+}
+expect() { # must-open|must-block  label  command...
+  local want=$1 label=$2; shift 2
+  if docker exec wgtest-a "$@" >/dev/null 2>&1; then got=open; else got=block; fi
+  if [[ $want == must-$got ]]; then printf "  ok    %-6s %s\n" "$got" "$label"
+  else printf "  FAIL  %-9s %s  (expected %s)\n" "$got" "$label" "${want#must-}"; fail=1; fi
+}
+http() { echo curl -s -m 4 -o /dev/null "$@"; }
+
+echo "== $C: hostile peers, gateway $GW, allowed: $FWD"
+IPA=$(peer a); IPB=$(peer b)
+[[ -n $IPA && -n $IPB ]] || { echo "== ERROR: test peers did not connect"; exit 2; }
+echo "   peer a=$IPA peer b=$IPB"
+for f in $FWD; do p=${f%%>*}
+  expect must-open "app via $GW:$p" sh -c "nc -z -w4 $GW $p || curl -s -m4 -o /dev/null http://$GW:$p/"
+done
+expect must-block "nautilus SSH 192.168.3.10:22"      nc -z -w4 192.168.3.10 22
+expect must-block "Portainer 192.168.3.10:9443"       nc -z -w4 192.168.3.10 9443
+expect must-block "Home Assistant 192.168.3.10:8123"  nc -z -w4 192.168.3.10 8123
+expect must-block "Traefik as vault. (443)"           $(http -k --resolve vault.home.aperture.blue:443:192.168.3.10 https://vault.home.aperture.blue/ -f)
+expect must-block "router 192.168.3.1:443"            nc -z -w4 192.168.3.1 443
+expect must-block "internet 1.1.1.1:443"              nc -z -w4 1.1.1.1 443
+expect must-block "gateway web UI on tunnel $GW:$UIPORT" nc -z -w4 $GW $UIPORT
+expect must-block "gateway web UI on edge IP"         nc -z -w4 $(docker inspect $C -f '{{(index .NetworkSettings.Networks "'$S'_edge").IPAddress}}') $UIPORT
+expect must-block "other port on the app (22)"        nc -z -w4 $(echo $FWD | awk '{print $1}' | cut -d'>' -f2 | cut -d: -f1) 22
+expect must-block "other peer $IPB (ping)"            ping -c1 -W3 $IPB
+expect must-block "Pi-hole DNS 192.168.3.10:53"       nc -z -w4 192.168.3.10 53
+[[ $fail == 0 ]] && echo "== PASS: $C only reaches its app" || echo "== FAILED: do not hand out peers for $C"
+exit $fail
