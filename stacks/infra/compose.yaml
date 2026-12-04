@@ -38,15 +38,22 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
       - --entrypoints.websecure.http.tls=true
-      # Real certificates: once the DNS provider + token are in .env, add
-      #   --entrypoints.websecure.http.tls.certresolver=le
-      #   --entrypoints.websecure.http.tls.domains[0].main=${DOMAIN}
-      #   --entrypoints.websecure.http.tls.domains[0].sans=*.${DOMAIN}
-      #   --certificatesresolvers.le.acme.dnschallenge.provider=<provider>
-      #   --certificatesresolvers.le.acme.email=<you>
-      #   --certificatesresolvers.le.acme.storage=/acme/acme.json
+      # Let's Encrypt wildcard *.home.aperture.blue by DNS-01 through OVH's API:
+      # no inbound port; only the wildcard shows up in public certificate logs.
+      - --entrypoints.websecure.http.tls.certresolver=le
+      - --entrypoints.websecure.http.tls.domains[0].main=${DOMAIN}
+      - --entrypoints.websecure.http.tls.domains[0].sans=*.${DOMAIN}
+      - --certificatesresolvers.le.acme.dnschallenge.provider=ovh
+      - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,9.9.9.9:53
+      - --certificatesresolvers.le.acme.caserver=${ACME_CA_SERVER}
+      - --certificatesresolvers.le.acme.storage=/acme/${ACME_STORAGE}
       - --api.dashboard=true
       - --log.level=INFO
+    environment:
+      OVH_ENDPOINT: ovh-eu
+      OVH_APPLICATION_KEY: ${OVH_APPLICATION_KEY}
+      OVH_APPLICATION_SECRET: ${OVH_APPLICATION_SECRET}
+      OVH_CONSUMER_KEY: ${OVH_CONSUMER_KEY}
     ports:
       - "${LAN_IP}:80:80"
       - "${LAN_IP}:443:443"
