@@ -1,0 +1,7 @@
+# Appended to /srv/appdata/home/homeassistant/configuration.yaml so HA accepts
+# requests forwarded by Traefik (which reaches HA from a Docker bridge address).
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 172.16.0.0/12
+    - 192.168.3.10
