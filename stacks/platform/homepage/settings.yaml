@@ -5,11 +5,7 @@ headerStyle: clean
 hideVersion: true
 statusStyle: dot
 layout:
-  Media:          { style: row, columns: 4 }
-  Files & notes:  { style: row, columns: 4 }
-  AI:             { style: row, columns: 4 }
-  Home:           { style: row, columns: 4 }
-  Personal:       { style: row, columns: 4 }
-  Downloads:      { style: row, columns: 4 }
-  Admin:          { style: row, columns: 4 }
-  Background:     { style: row, columns: 4 }
+  Jellyfin VPN · friends & family (UDP 51821): { style: row, columns: 3 }
+  Immich VPN · shared photos (UDP 51822):      { style: row, columns: 2 }
+  Minecraft VPN · friends (UDP 51824):         { style: row, columns: 2 }
+  Household only · LAN or admin VPN:           { style: row, columns: 4 }
