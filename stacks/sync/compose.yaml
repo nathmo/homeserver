@@ -1,0 +1,32 @@
+# Syncthing: the most important service. Folders live in tank, see README.
+name: sync
+networks:
+  proxy: { external: true }
+services:
+  syncthing:
+    image: syncthing/syncthing:2.1.7
+    container_name: syncthing
+    hostname: nautilus
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      STGUIADDRESS: 0.0.0.0:8384
+    volumes:
+      - /srv/appdata/sync/syncthing:/var/syncthing/config
+      - /mnt/data/documents:/data/documents
+      - /mnt/data/notes:/data/notes
+      - /mnt/data/music:/data/music
+      - /mnt/data/photos:/data/photos
+      - /mnt/data/paperless:/data/paperless
+      - /mnt/data/inbox:/data/inbox
+      - /mnt/data/sync:/data/sync
+    ports:
+      - "${LAN_IP}:22000:22000/tcp"
+      - "${LAN_IP}:22000:22000/udp"
+      - "${LAN_IP}:21027:21027/udp"
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.syncthing.rule: Host(`sync.${DOMAIN}`)
+      traefik.http.services.syncthing.loadbalancer.server.port: "8384"

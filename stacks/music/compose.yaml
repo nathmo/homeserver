@@ -1,0 +1,39 @@
+# Navidrome plays tank/music. Aurral finds and downloads music into it.
+name: music
+networks:
+  proxy: { external: true }
+services:
+  navidrome:
+    image: deluan/navidrome:0.65.0
+    container_name: navidrome
+    restart: unless-stopped
+    user: 1000:1000
+    environment:
+      ND_SCANSCHEDULE: 1h
+      ND_BASEURL: ""
+      ND_PLAYLISTSPATH: playlists
+    volumes:
+      - /srv/appdata/music/navidrome:/data
+      - /mnt/data/music:/music:ro
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.navidrome.rule: Host(`music.${DOMAIN}`)
+      traefik.http.services.navidrome.loadbalancer.server.port: "4533"
+  aurral:
+    image: ghcr.io/lklynet/aurral:3.2.0
+    container_name: aurral
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+    volumes:
+      - /srv/appdata/music/aurral/config:/config
+      - /srv/appdata/music/aurral/data:/data
+      - /mnt/data/music:/music
+      - /mnt/data/inbox/music:/downloads
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.aurral.rule: Host(`aurral.${DOMAIN}`)
+      traefik.http.services.aurral.loadbalancer.server.port: "3001"

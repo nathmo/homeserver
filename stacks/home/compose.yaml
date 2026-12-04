@@ -1,0 +1,32 @@
+# Home Assistant, Matter server (matter.js, successor of python-matter-server),
+# ESPHome. All on host networking (mDNS / Matter / IKEA discovery need it);
+# Traefik reaches them through stacks/infra/traefik/dynamic/home.yml.
+name: home
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.0
+    container_name: homeassistant
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - /srv/appdata/home/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+  matter-server:
+    image: ghcr.io/matter-js/matterjs-server:1.6.1
+    container_name: matter-server
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /srv/appdata/home/matter:/data
+  esphome:
+    image: ghcr.io/esphome/esphome:2026.11.2
+    container_name: esphome
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      ESPHOME_DASHBOARD_USE_PING: "true"
+    volumes:
+      - /srv/appdata/home/esphome:/config

@@ -1,0 +1,26 @@
+# Radicale: CalDAV/CardDAV. Users in /srv/appdata/calendar/users (see README).
+name: calendar
+networks:
+  proxy: { external: true }
+services:
+  radicale:
+    image: tomsquest/docker-radicale:3.9.2.0
+    container_name: radicale
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, KILL]
+    environment:
+      UID: 1000
+      GID: 1000
+    volumes:
+      - /srv/appdata/calendar/data:/data
+      - /srv/homelab/stacks/calendar/config:/config:ro
+      - /srv/appdata/calendar/users:/users:ro
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.radicale.rule: Host(`dav.${DOMAIN}`)
+      traefik.http.services.radicale.loadbalancer.server.port: "5232"

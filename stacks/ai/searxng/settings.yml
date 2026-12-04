@@ -1,0 +1,9 @@
+# SearXNG: private meta-search for people and for Open WebUI.
+use_default_settings: true
+server:
+  limiter: false          # LAN only
+  image_proxy: true
+search:
+  formats: [html, json]   # json is what Open WebUI uses
+general:
+  instance_name: search

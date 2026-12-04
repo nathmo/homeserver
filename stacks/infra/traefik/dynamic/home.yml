@@ -1,0 +1,16 @@
+# Host-network services (stack "home") cannot be found through Docker labels.
+http:
+  routers:
+    homeassistant:
+      rule: Host(`ha.home.aperture.blue`)
+      service: homeassistant
+    esphome:
+      rule: Host(`esphome.home.aperture.blue`)
+      service: esphome
+  services:
+    homeassistant:
+      loadBalancer:
+        servers: [{ url: "http://192.168.3.10:8123" }]
+    esphome:
+      loadBalancer:
+        servers: [{ url: "http://192.168.3.10:6052" }]

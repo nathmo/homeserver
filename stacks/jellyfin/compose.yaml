@@ -1,0 +1,44 @@
+# Jellyfin + Seerr (requests). Shared with friends through wg-jellyfin, so this
+# stack sits on its own proxy network, apart from household apps.
+name: jellyfin
+networks:
+  proxy-jellyfin: { external: true }
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: jellyfin
+    restart: unless-stopped
+    user: 1000:1000
+    environment:
+      JELLYFIN_PublishedServerUrl: https://jellyfin.${DOMAIN}
+      NVIDIA_DRIVER_CAPABILITIES: all
+    volumes:
+      - /srv/appdata/jellyfin/config:/config
+      - /srv/appdata/jellyfin/cache:/cache
+      - /mnt/data/media:/media:ro
+      - /mnt/data/music:/music:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    networks: [proxy-jellyfin]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy-jellyfin
+      traefik.http.routers.jellyfin.rule: Host(`jellyfin.${DOMAIN}`)
+      traefik.http.services.jellyfin.loadbalancer.server.port: "8096"
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    container_name: seerr
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - /srv/appdata/jellyfin/seerr:/app/config
+    networks: [proxy-jellyfin]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy-jellyfin
+      traefik.http.routers.seerr.rule: Host(`requests.${DOMAIN}`)
+      traefik.http.services.seerr.loadbalancer.server.port: "5055"

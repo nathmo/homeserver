@@ -1,0 +1,93 @@
+# Local AI: Ollama (GPU), Open WebUI (per-person accounts), SearXNG (web search
+# for the LLM), Wyoming speech for Home Assistant voice.
+# Ollama and Wyoming are published on 127.0.0.1 only, for Home Assistant (host network).
+name: ai
+networks:
+  proxy: { external: true }
+  internal: {}
+  llm: { external: true }
+services:
+  ollama:
+    image: ollama/ollama:0.40.21
+    container_name: ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_MAX_LOADED_MODELS: 1
+    volumes:
+      - /srv/models/ollama:/root/.ollama
+    ports: ["127.0.0.1:11434:11434"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    networks: [internal, llm]
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.13.5
+    container_name: open-webui
+    restart: unless-stopped
+    depends_on: [ollama, searxng]
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY}
+      WEBUI_URL: https://ai.${DOMAIN}
+      ENABLE_SIGNUP: "true"
+      DEFAULT_USER_ROLE: pending
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: searxng
+      SEARXNG_QUERY_URL: http://searxng:8080/search?q=<query>
+      ANONYMIZED_TELEMETRY: "false"
+      DO_NOT_TRACK: "true"
+    volumes:
+      - /srv/appdata/ai/open-webui:/app/backend/data
+    networks: [proxy, internal]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.openwebui.rule: Host(`ai.${DOMAIN}`)
+      traefik.http.services.openwebui.loadbalancer.server.port: "8080"
+  searxng:
+    image: searxng/searxng:2026.12.4-e734a72f5
+    container_name: searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_BASE_URL: https://search.${DOMAIN}/
+      SEARXNG_SECRET: ${SEARXNG_SECRET}
+    volumes:
+      - /srv/homelab/stacks/ai/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    networks: [proxy, internal]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.searxng.rule: Host(`search.${DOMAIN}`)
+      traefik.http.services.searxng.loadbalancer.server.port: "8080"
+  whisper:
+    image: lscr.io/linuxserver/faster-whisper:3.10.1-gpu
+    container_name: whisper
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      WHISPER_MODEL: small-int8
+      WHISPER_LANG: fr
+    volumes: [/srv/models/whisper:/config]
+    ports: ["127.0.0.1:10300:10300"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    networks: [internal]
+  piper:
+    image: rhasspy/wyoming-piper:2.5.4
+    container_name: piper
+    restart: unless-stopped
+    command: --voice fr_FR-siwis-medium
+    volumes: [/srv/models/piper:/data]
+    ports: ["127.0.0.1:10200:10200"]
+    networks: [internal]
+  openwakeword:
+    image: rhasspy/wyoming-openwakeword:2.1.0
+    container_name: openwakeword
+    restart: unless-stopped
+    ports: ["127.0.0.1:10400:10400"]
+    networks: [internal]

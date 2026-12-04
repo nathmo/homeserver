@@ -1,0 +1,9 @@
+#!/bin/sh
+# Shared Docker networks that Traefik attaches to.
+#   proxy           household-only apps
+#   proxy-jellyfin  apps shared through wg-jellyfin (kept apart from the rest)
+#   proxy-immich    apps shared through wg-immich
+#   llm             reach Ollama from other stacks (Karakeep, paperless-gpt)
+for n in proxy proxy-jellyfin proxy-immich llm; do
+  docker network inspect "$n" >/dev/null 2>&1 || docker network create "$n" >/dev/null && echo "network $n ok"
+done

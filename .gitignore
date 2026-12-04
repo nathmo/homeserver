@@ -10,3 +10,4 @@ secrets/
 # Local leftovers
 *.swp
 .DS_Store
+.portainer-token

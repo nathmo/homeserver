@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Nightly: dump databases, then copy app data, the repo and its .env files
+# into tank/appdata (which sanoid snapshots and the backup sites pull).
+# Containers opt in to a Postgres dump with the label homelab.pgdump=true
+# (env POSTGRES_USER must be set in that container).
+set -euo pipefail
+DEST=/mnt/data/appdata
+mountpoint -q /mnt/data || { echo "tank not mounted" >&2; exit 1; }
+for c in $(docker ps --filter label=homelab.pgdump=true --format '{{.Names}}'); do
+  stack=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$c")
+  mkdir -p "/srv/appdata/$stack/dumps"
+  user=$(docker exec "$c" printenv POSTGRES_USER)
+  docker exec "$c" pg_dumpall -U "$user" | gzip > "/srv/appdata/$stack/dumps/$c.sql.gz.tmp"
+  mv "/srv/appdata/$stack/dumps/$c.sql.gz.tmp" "/srv/appdata/$stack/dumps/$c.sql.gz"
+done
+# Live database folders are skipped: the dumps above replace them.
+rsync -a --delete \
+  --exclude '*/postgres/' --exclude '*/pgdata/' --exclude '*/db-data/' --exclude '*/redis/' \
+  /srv/appdata/ "$DEST/srv-appdata/"
+rsync -a --delete /srv/homelab/ "$DEST/homelab/"   # includes the ignored .env files
+echo "appdata-backup OK $(date -Is)"

@@ -1,0 +1,7 @@
+[Unit]
+Description=Dump databases and copy app data into tank/appdata
+Requires=docker.service zfs-mount.service
+After=docker.service zfs-mount.service
+[Service]
+Type=oneshot
+ExecStart=/srv/homelab/host/bin/appdata-backup

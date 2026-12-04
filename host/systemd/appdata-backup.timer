@@ -1,0 +1,7 @@
+[Unit]
+Description=Nightly app data copy (before the backup sites pull)
+[Timer]
+OnCalendar=*-*-* 01:30
+Persistent=true
+[Install]
+WantedBy=timers.target

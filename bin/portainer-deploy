@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Usage: bin/portainer-deploy <stack>|all
+# Creates (or redeploys) stacks/<stack> in Portainer as a Git stack pulled from
+# GitHub, with variables from stacks/<stack>/.env (which never leaves nautilus).
+# Portainer then owns the stack: edit variables, redeploy, auto-update on push.
+# Needs a Portainer access token in /srv/homelab/.portainer-token
+# (Portainer > My account > Access tokens).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO=https://github.com/nathmo/homeserver
+API=https://127.0.0.1:9443/api
+TOKEN=$(cat .portainer-token)
+SKIP="portainer infra"     # CLI-managed on purpose: they must work without Portainer
+api() { curl -fsSk -H "X-API-Key: $TOKEN" -H "Content-Type: application/json" "$@"; }
+EP=$(api "$API/endpoints" | jq -r '[.[] | select(.Type==1)][0].Id')
+deploy() {
+  local s=$1 env id
+  [[ " $SKIP " == *" $s "* ]] && { echo "skip $s (CLI-managed: bin/stack up $s)"; return; }
+  [[ -f stacks/$s/.env ]] || { echo "stacks/$s/.env missing: run bin/gen-secrets" >&2; return 1; }
+  env=$(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "stacks/$s/.env" | jq -R 'split("=") | {name: .[0], value: (.[1:] | join("="))}' | jq -s .)
+  id=$(api "$API/stacks" | jq -r --arg n "$s" '.[] | select(.Name==$n) | .Id')
+  if [[ -z $id ]]; then
+    api -X POST "$API/stacks/create/standalone/repository?endpointId=$EP" -d "$(jq -n \
+      --arg n "$s" --arg r "$REPO" --arg f "stacks/$s/compose.yaml" --argjson e "$env" \
+      '{name:$n, repositoryURL:$r, repositoryReferenceName:"refs/heads/main", composeFile:$f,
+        env:$e, autoUpdate:{interval:"5m"}}')" >/dev/null
+    echo "created $s"
+  else
+    api -X PUT "$API/stacks/$id/git/redeploy?endpointId=$EP" -d "$(jq -n --argjson e "$env" \
+      '{env:$e, pullImage:true, prune:true, repositoryReferenceName:"refs/heads/main"}')" >/dev/null
+    echo "redeployed $s"
+  fi
+}
+if [[ ${1:?stack or all} == all ]]; then
+  for d in stacks/*/; do deploy "$(basename "$d")"; done
+else
+  deploy "$1"
+fi

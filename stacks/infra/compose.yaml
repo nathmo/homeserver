@@ -1,0 +1,96 @@
+# Front door of nautilus: Traefik (names + HTTPS for every web UI),
+# Pi-hole (local DNS: *.home.aperture.blue -> nautilus, ad blocking),
+# and a read-only Docker socket proxy so Traefik never gets the raw socket.
+name: infra
+
+networks:
+  proxy:          { external: true }
+  proxy-jellyfin: { external: true }
+  proxy-immich:   { external: true }
+  socket:         { internal: true }
+
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    container_name: socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1      # read-only: list containers and their labels
+      NETWORKS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [socket]
+
+  traefik:
+    image: traefik:v3.8.0
+    container_name: traefik
+    restart: unless-stopped
+    depends_on: [socket-proxy]
+    command:
+      - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=proxy
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls=true
+      # Real certificates: once the DNS provider + token are in .env, add
+      #   --entrypoints.websecure.http.tls.certresolver=le
+      #   --entrypoints.websecure.http.tls.domains[0].main=${DOMAIN}
+      #   --entrypoints.websecure.http.tls.domains[0].sans=*.${DOMAIN}
+      #   --certificatesresolvers.le.acme.dnschallenge.provider=<provider>
+      #   --certificatesresolvers.le.acme.email=<you>
+      #   --certificatesresolvers.le.acme.storage=/acme/acme.json
+      - --api.dashboard=true
+      - --log.level=INFO
+    ports:
+      - "${LAN_IP}:80:80"
+      - "${LAN_IP}:443:443"
+    volumes:
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - /srv/appdata/infra/acme:/acme
+    networks: [socket, proxy, proxy-jellyfin, proxy-immich]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.dashboard.rule: Host(`traefik.${DOMAIN}`)
+      traefik.http.routers.dashboard.service: api@internal
+      traefik.http.routers.dashboard.middlewares: dashboard-auth
+      traefik.http.middlewares.dashboard-auth.basicauth.users: ${TRAEFIK_DASHBOARD_HTPASSWD}
+
+  pihole:
+    image: pihole/pihole:2026.11.0
+    container_name: pihole
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD}
+      FTLCONF_dns_listeningMode: all
+      FTLCONF_dns_upstreams: "1.1.1.1;9.9.9.9"
+      # every *.home.aperture.blue name points at nautilus (Traefik)
+      FTLCONF_misc_dnsmasq_lines: "address=/${DOMAIN}/${LAN_IP}"
+    ports:
+      - "${LAN_IP}:53:53/tcp"
+      - "${LAN_IP}:53:53/udp"
+    volumes:
+      - /srv/appdata/infra/pihole:/etc/pihole
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.pihole.rule: Host(`pihole.${DOMAIN}`)
+      traefik.http.services.pihole.loadbalancer.server.port: "80"
+      traefik.http.routers.pihole.middlewares: pihole-admin
+      traefik.http.middlewares.pihole-admin.redirectregex.regex: "^https://([^/]+)/?$$"
+      traefik.http.middlewares.pihole-admin.redirectregex.replacement: "https://$${1}/admin/"
+
+  whoami:
+    image: traefik/whoami:v1.12.0
+    container_name: whoami
+    restart: unless-stopped
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.whoami.rule: Host(`whoami.${DOMAIN}`)

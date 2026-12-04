@@ -1,0 +1,68 @@
+# paperless-ngx. Originals are plain PDFs in tank/paperless, named by date/correspondent/title.
+# Scans dropped in tank/inbox/scans are consumed automatically.
+name: documents
+networks:
+  proxy: { external: true }
+  internal: {}
+services:
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1
+    container_name: paperless
+    restart: unless-stopped
+    depends_on: [paperless-db, paperless-redis, gotenberg, tika]
+    environment:
+      USERMAP_UID: 1000
+      USERMAP_GID: 1000
+      PAPERLESS_TIME_ZONE: ${TZ}
+      PAPERLESS_URL: https://paperless.${DOMAIN}
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+      PAPERLESS_REDIS: redis://paperless-redis:6379
+      PAPERLESS_DBHOST: paperless-db
+      PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD}
+      PAPERLESS_TIKA_ENABLED: 1
+      PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+      PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+      PAPERLESS_OCR_LANGUAGE: fra+eng+deu
+      PAPERLESS_OCR_LANGUAGES: fra deu
+      PAPERLESS_FILENAME_FORMAT: "{{ created_year }}/{{ correspondent }}/{{ created }} {{ title }}"
+      PAPERLESS_CONSUMER_RECURSIVE: "true"
+      PAPERLESS_CONSUMER_POLLING: 60
+    volumes:
+      - /srv/appdata/documents/data:/usr/src/paperless/data
+      - /mnt/data/paperless:/usr/src/paperless/media
+      - /mnt/data/inbox/scans:/usr/src/paperless/consume
+      - /srv/appdata/documents/export:/usr/src/paperless/export
+    networks: [proxy, internal]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.paperless.rule: Host(`paperless.${DOMAIN}`)
+      traefik.http.services.paperless.loadbalancer.server.port: "8000"
+  paperless-db:
+    image: postgres:17.12
+    container_name: paperless-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: paperless
+      POSTGRES_USER: paperless
+      POSTGRES_PASSWORD: ${PAPERLESS_DB_PASSWORD}
+    volumes:
+      - /srv/appdata/documents/postgres:/var/lib/postgresql/data
+    networks: [internal]
+    labels: { homelab.pgdump: "true" }
+  paperless-redis:
+    image: valkey/valkey:9.2.1
+    container_name: paperless-redis
+    restart: unless-stopped
+    networks: [internal]
+  gotenberg:
+    image: gotenberg/gotenberg:9.12.0
+    container_name: gotenberg
+    restart: unless-stopped
+    command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*"]
+    networks: [internal]
+  tika:
+    image: apache/tika:3.3.3.1
+    container_name: tika
+    restart: unless-stopped
+    networks: [internal]
