@@ -35,7 +35,7 @@
 
 - Admin:
     - Portainer:    { href: "https://192.168.3.10:9443", icon: portainer.svg, description: Stacks & containers, server: local, container: portainer }
-    - Uptime Kuma:  { href: https://status.home.aperture.blue, icon: uptime-kuma.svg, description: Is everything up?, server: local, container: uptime-kuma }
+    - Uptime Kuma:  { href: https://status.home.aperture.blue, icon: uptime-kuma.svg, description: "Is everything up?", server: local, container: uptime-kuma }
     - Pi-hole:      { href: https://pihole.home.aperture.blue, icon: pi-hole.svg, description: DNS & ad blocking, server: local, container: pihole }
     - Traefik:      { href: https://traefik.home.aperture.blue, icon: traefik.svg, description: Reverse proxy, server: local, container: traefik }
 

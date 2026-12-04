@@ -1,7 +1,16 @@
 - resources:
+    label: nautilus
     cpu: true
     memory: true
-    disk: [/, /mnt/data]
+    cputemp: true
+    uptime: true
+- resources:
+    label: Data pool (tank, 10 TB)
+    disk: /mnt/data          # free space shown = what is left in the whole ZFS pool
+    expanded: true
+- resources:
+    label: System NVMe
+    disk: /
     expanded: true
 - search:
     provider: custom
