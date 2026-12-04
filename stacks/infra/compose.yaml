@@ -1,6 +1,8 @@
 # Front door of nautilus: Traefik (names + HTTPS for every web UI),
 # Pi-hole (local DNS: *.home.aperture.blue -> nautilus, ad blocking),
 # and a read-only Docker socket proxy so Traefik never gets the raw socket.
+# Managed in Portainer (Git stack, variables editable there). If Portainer is
+# broken the containers keep running; emergency fallback: bin/stack up infra.
 name: infra
 
 networks:
@@ -58,7 +60,7 @@ services:
       - "${LAN_IP}:80:80"
       - "${LAN_IP}:443:443"
     volumes:
-      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - /srv/homelab/stacks/infra/traefik/dynamic:/etc/traefik/dynamic:ro
       - /srv/appdata/infra/acme:/acme
     networks: [socket, proxy, proxy-jellyfin, proxy-immich]
     labels:

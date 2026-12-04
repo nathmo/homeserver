@@ -4,6 +4,8 @@
 # Creates (or redeploys) stacks/<stack> in Portainer as a Git stack pulled from
 # GitHub, with variables from stacks/<stack>/.env (which never leaves nautilus).
 # Portainer then owns the stack: edit variables, redeploy, auto-update on push.
+# On redeploy the variables already in Portainer win (your edits there are kept);
+# .env only adds keys Portainer doesn't have yet.
 # Needs a Portainer access token in /srv/homelab/.portainer-token
 # (Portainer > My account > Access tokens).
 set -euo pipefail
@@ -11,7 +13,7 @@ cd "$(dirname "$0")/.."
 REPO=https://github.com/nathmo/homeserver
 API=https://192.168.3.10:9443/api   # Portainer listens on the LAN IP only
 TOKEN=$(cat .portainer-token)
-SKIP="portainer infra"     # CLI-managed on purpose: they must work without Portainer
+SKIP="portainer"     # Portainer can't manage itself: bin/stack up portainer
 api() { curl -fsSk -H "X-API-Key: $TOKEN" -H "Content-Type: application/json" "$@"; }
 EP=$(api "$API/endpoints" | jq -r '[.[] | select(.Type==1)][0].Id')
 deploy() {
@@ -30,6 +32,7 @@ deploy() {
         env:$e, autoUpdate:{interval:"5m"}}')" >/dev/null
     echo "created $s"
   else
+    env=$(api "$API/stacks/$id" | jq --argjson f "$env" '.Env as $p | $p + [$f[] | select(.name as $n | $p | map(.name) | index($n) | not)]')
     api -X PUT "$API/stacks/$id/git/redeploy?endpointId=$EP" -d "$(jq -n --argjson e "$env" \
       '{env:$e, pullImage:true, prune:true, repositoryReferenceName:"refs/heads/main"}')" >/dev/null
     echo "redeployed $s"
