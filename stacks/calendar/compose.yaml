@@ -15,7 +15,7 @@ services:
     volumes:
       - /srv/appdata/calendar/data:/data
       - /srv/homelab/stacks/calendar/config:/config:ro
-      - /srv/appdata/calendar/users:/users:ro
+      - /srv/appdata/calendar/auth:/auth:ro
     networks: [proxy]
     labels:
       traefik.enable: "true"
