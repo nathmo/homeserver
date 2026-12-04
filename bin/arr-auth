@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Usage: bin/arr-auth
+# Puts one login (ARR_USERNAME / ARR_PASSWORD from stacks/arr/.env) on
+# Sonarr, Radarr, Prowlarr, SABnzbd and Bazarr, required for EVERY address
+# (they are reachable from the Jellyfin VPN, which arrives from a private IP).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+U=$(grep ^ARR_USERNAME= stacks/arr/.env | cut -d= -f2); PW=$(grep ^ARR_PASSWORD= stacks/arr/.env | cut -d= -f2)
+ip() { docker inspect "$1" -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | awk '{print $1}'; }
+key() { sudo grep -oP '(?<=<ApiKey>)[^<]+' "/srv/appdata/arr/$1/config.xml"; }
+
+for app in sonarr:8989:v3 radarr:7878:v3 prowlarr:9696:v1; do
+  IFS=: read -r n port v <<<"$app"; base="http://$(ip $n):$port/api/$v/config/host"; k=$(key $n)
+  cur=$(curl -fsS -H "X-Api-Key: $k" "$base")
+  new=$(echo "$cur" | jq --arg u "$U" --arg p "$PW" '.authenticationMethod="forms" | .authenticationRequired="enabled"
+        | .username=$u | .password=$p | .passwordConfirmation=$p')
+  curl -fsS -H "X-Api-Key: $k" -H 'Content-Type: application/json' -X PUT "$base/$(echo "$cur" | jq .id)" -d "$new" >/dev/null
+  echo "$n: login set"
+done
+
+sk=$(sudo grep -oP '^api_key = \K.*' /srv/appdata/arr/sabnzbd/sabnzbd.ini)
+for kv in "username=$U" "password=$PW"; do
+  curl -fsS -G "http://$(ip sabnzbd):8080/api" --data-urlencode "apikey=$sk" --data-urlencode mode=set_config \
+    --data-urlencode section=misc --data-urlencode "keyword=${kv%%=*}" --data-urlencode "value=${kv#*=}" >/dev/null
+done
+echo "sabnzbd: login set"
+
+B=/srv/appdata/arr/bazarr/config/config.yaml
+docker stop bazarr >/dev/null
+sudo python3 - "$B" "$U" "$(printf %s "$PW" | md5sum | cut -d' ' -f1)" <<'PY'
+import sys, yaml
+p, u, h = sys.argv[1:]
+c = yaml.safe_load(open(p)) or {}
+c.setdefault("auth", {}).update({"type": "form", "username": u, "password": h})
+yaml.safe_dump(c, open(p, "w"), sort_keys=False)
+PY
+docker start bazarr >/dev/null
+echo "bazarr: login set"

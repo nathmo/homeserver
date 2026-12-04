@@ -6,7 +6,7 @@ service, no other friend. The household itself uses the router's WireGuard.
 
 | Gateway | Router: forward UDP to 192.168.3.10 | Manage profiles | Friends open |
 | --- | --- | --- | --- |
-| wg-jellyfin | 51821 | https://vpn-jellyfin.home.aperture.blue | Jellyfin `http://10.81.0.1`, requests `http://10.81.0.1:5055` |
+| wg-jellyfin | 51821 | https://vpn-jellyfin.home.aperture.blue | Jellyfin `http://10.81.0.1`, requests `:5055`; download manager: Sonarr `:8989`, Radarr `:7878`, Prowlarr `:9696`, SABnzbd `:8080`, Bazarr `:6767` (login `ARR_USERNAME`/`ARR_PASSWORD`, set by `bin/arr-auth`) |
 | wg-immich | 51822 | https://vpn-immich.home.aperture.blue | Immich `http://10.82.0.1` |
 | wg-minecraft | 51824 | https://vpn-minecraft.home.aperture.blue | Minecraft server `10.84.0.1` |
 
@@ -34,7 +34,5 @@ DNS are untouched while connected.
   handing out profiles.** Exit 0 = PASS.
 
 ## Public address
-Profiles embed the endpoint `WG_PUBLIC_HOST` (currently the home IP). If the
-home IP changes, profiles stop working: switch to a DNS name (e.g.
-`vpn.aperture.blue` with dynamic DNS) in each gateway's settings **before**
-handing out many profiles, or re-issue them after.
+Profiles embed the endpoint `WG_PUBLIC_HOST` = `dyn.aperture.blue` (OVH dynDNS),
+so they keep working when the home IP changes.

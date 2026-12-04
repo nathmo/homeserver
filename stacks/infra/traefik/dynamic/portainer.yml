@@ -1,0 +1,11 @@
+# Portainer (CLI-managed, HTTPS on the LAN IP with its own self-signed cert).
+http:
+  routers:
+    portainer: { rule: "Host(`portainer.home.aperture.blue`)", service: portainer }
+  services:
+    portainer:
+      loadBalancer:
+        serversTransport: portainer-insecure
+        servers: [{ url: "https://192.168.3.10:9443" }]
+  serversTransports:
+    portainer-insecure: { insecureSkipVerify: true }

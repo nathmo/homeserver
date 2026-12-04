@@ -53,7 +53,8 @@ services:
       traefik.http.services.seerr.loadbalancer.server.port: "5055"
 
   wg-jellyfin:
-    # Friends & grandparents: Jellyfin at http://10.81.0.1, requests at http://10.81.0.1:5055
+    # Friends & grandparents: Jellyfin http://10.81.0.1, requests :5055.
+    # Download manager (friend): Sonarr :8989, Radarr :7878, Prowlarr :9696, SABnzbd :8080, Bazarr :6767
     # Web UI: https://vpn-jellyfin.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
     image: ghcr.io/wg-easy/wg-easy:15.5.0
     container_name: wg-jellyfin
@@ -75,7 +76,7 @@ services:
       WG_CIDR: 10.81.0.0/24
       WG_GW: 10.81.0.1
       SHARE_CIDR: 172.30.81.0/24
-      FORWARDS: "80>172.30.81.10:8096 5055>172.30.81.11:5055"
+      FORWARDS: "80>172.30.81.10:8096 5055>172.30.81.11:5055 8989>172.30.81.20:8989 7878>172.30.81.21:7878 9696>172.30.81.22:9696 8080>172.30.81.23:8080 6767>172.30.81.24:6767"
     volumes:
       - /srv/appdata/jellyfin/wg:/etc/wireguard
       - /lib/modules:/lib/modules:ro

@@ -12,7 +12,7 @@ PW=$(grep ^WG_ADMIN_PASSWORD= stacks/$S/.env | cut -d= -f2)
 envof() { docker inspect $C -f '{{range .Config.Env}}{{println .}}{{end}}' | grep "^$1=" | cut -d= -f2-; }
 API=http://$LAN:$(envof PORT)/api
 cur=$(curl -fsS -u "admin:$PW" $API/admin/userconfig)
-new=$(echo "$cur" | jq --arg gw "$(envof WG_GW)/32" '{host, port, defaultMtu, defaultPersistentKeepalive: 25,
+new=$(echo "$cur" | jq --arg gw "$(envof WG_GW)/32" --arg host "$(grep ^WG_PUBLIC_HOST= stacks/$S/.env | cut -d= -f2)" '{host: $host, port, defaultMtu, defaultPersistentKeepalive: 25,
   defaultGeneratePreSharedKey: true, defaultDns: [], defaultAllowedIps: [$gw], defaultJC, defaultJMin,
   defaultJMax, defaultI1, defaultI2, defaultI3, defaultI4, defaultI5}')
 curl -fsS -u "admin:$PW" -H 'Content-Type: application/json' -X POST $API/admin/userconfig -d "$new" >/dev/null
