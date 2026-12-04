@@ -1,0 +1,24 @@
+# Copy to /srv/appdata/mail/<person>.mbsyncrc (chmod 600), one file per person.
+# Pull only (server -> archive): deleting mail on the server never deletes the archive copy.
+IMAPAccount person
+Host imap.example.com
+User you@example.com
+Pass APP_PASSWORD            # an app password, not your main password
+TLSType IMAPS
+
+IMAPStore person-remote
+Account person
+
+MaildirStore person-local
+Path /mail/person/
+Inbox /mail/person/INBOX
+SubFolders Verbatim
+
+Channel person
+Far :person-remote:
+Near :person-local:
+Patterns *
+Sync Pull
+Create Near
+Expunge None
+SyncState *

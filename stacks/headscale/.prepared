@@ -1,0 +1,2 @@
+Needs: DNS record hs.aperture.blue (CNAME to dyn.aperture.blue) at OVH; router forwards TCP 443 -> 192.168.3.10:8443
+and UDP 3478 -> 192.168.3.10:3478; Traefik "public" entrypoint (docs/03-headscale.md); an ACL file (acl.hujson).

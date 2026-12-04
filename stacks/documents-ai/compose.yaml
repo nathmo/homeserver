@@ -1,0 +1,27 @@
+# paperless-gpt: local AI (Ollama) suggests titles, tags, correspondents and
+# does OCR on scans in paperless. Nothing leaves the house.
+name: documents-ai
+networks:
+  proxy: { external: true }
+  llm: { external: true }
+services:
+  paperless-gpt:
+    image: ghcr.io/icereed/paperless-gpt:v0.31.0
+    container_name: paperless-gpt
+    restart: unless-stopped
+    environment:
+      PAPERLESS_BASE_URL: http://paperless:8000
+      PAPERLESS_API_TOKEN: ${PAPERLESS_API_TOKEN}
+      PAPERLESS_PUBLIC_URL: https://paperless.${DOMAIN}
+      LLM_PROVIDER: ollama
+      LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
+      OLLAMA_HOST: http://ollama:11434
+      VISION_LLM_PROVIDER: ollama
+      VISION_LLM_MODEL: ${VISION_MODEL:-qwen2.5vl:7b}
+      LLM_LANGUAGE: French
+    volumes: [/srv/appdata/documents-ai/prompts:/app/prompts]
+    networks: [proxy, llm]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.paperlessgpt.rule: Host(`paperless-ai.${DOMAIN}`)
+      traefik.http.services.paperlessgpt.loadbalancer.server.port: "8080"

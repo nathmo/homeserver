@@ -1,0 +1,15 @@
+# Telegram bots (long-polling: no inbound port).
+#  ytmusic: send it a YouTube (or other yt-dlp) link -> MP3 with tags in tank/music/YouTube.
+name: bots
+services:
+  ytmusic:
+    build: ./ytmusic
+    image: homelab/ytmusic-bot:local
+    container_name: ytmusic-bot
+    restart: unless-stopped
+    user: 1000:1000
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      ALLOWED_USER_IDS: ${TELEGRAM_ALLOWED_USER_IDS}   # comma-separated numeric ids
+      MUSIC_DIR: /music/YouTube
+    volumes: [/mnt/data/music:/music]

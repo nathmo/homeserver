@@ -1,0 +1,24 @@
+# Headscale: self-hosted Tailscale control server, ONLY for reaching dev
+# machines (tag:dmz). No route from the tailnet into the home LAN.
+# Public: https://hs.aperture.blue (TCP 443 -> Traefik "public" entrypoint :8443
+# which serves nothing else) and DERP STUN UDP 3478.
+name: headscale
+networks:
+  proxy: { external: true }
+services:
+  headscale:
+    image: headscale/headscale:v0.29.8
+    container_name: headscale
+    restart: unless-stopped
+    command: serve
+    volumes:
+      - /srv/homelab/stacks/headscale/config.yaml:/etc/headscale/config.yaml:ro
+      - /srv/appdata/headscale:/var/lib/headscale
+    ports: ["${LAN_IP}:3478:3478/udp"]
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.headscale.rule: Host(`hs.aperture.blue`)
+      traefik.http.routers.headscale.entrypoints: public
+      traefik.http.routers.headscale.tls.certresolver: le
+      traefik.http.services.headscale.loadbalancer.server.port: "8080"

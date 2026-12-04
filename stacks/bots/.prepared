@@ -1,0 +1,1 @@
+Needs a bot token from @BotFather and your Telegram user id: bin/set-secret bots TELEGRAM_BOT_TOKEN TELEGRAM_ALLOWED_USER_IDS

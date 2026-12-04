@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for d in stacks/*/; do
+  [[ -f $d/compose.yaml ]] || continue
   s=$(basename "$d"); env=$d.env; [[ -f $env ]] || env=$d.env.example
   docker compose --project-directory "$d" --env-file "$env" config --format json 2>/dev/null \
     | jq -r '.services[].volumes[]? | select(.type=="bind") | .source'

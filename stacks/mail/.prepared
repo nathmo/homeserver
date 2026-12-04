@@ -1,0 +1,1 @@
+Needs one /srv/appdata/mail/<person>.mbsyncrc per mailbox (IMAP app password), see mbsyncrc.example

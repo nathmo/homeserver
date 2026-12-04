@@ -1,0 +1,23 @@
+# ComfyUI (image generation) on the GPU. On demand: it needs most of the 12 GB,
+# so Ollama models get unloaded while it works. Start/stop it from Portainer.
+name: comfyui
+networks:
+  proxy: { external: true }
+services:
+  comfyui:
+    image: yanwk/comfyui-boot:cu126-megapak-20261202
+    container_name: comfyui
+    restart: "no"
+    environment:
+      CLI_ARGS: --lowvram
+    volumes:
+      - /srv/models/comfyui:/root
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.comfyui.rule: Host(`comfy.${DOMAIN}`)
+      traefik.http.services.comfyui.loadbalancer.server.port: "8188"

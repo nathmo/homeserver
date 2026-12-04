@@ -1,0 +1,27 @@
+# ArchiveBox: keeps a full copy of pages you visit (allow/block lists in its settings),
+# fed by its browser extension. Data in tank/archive/archivebox.
+name: archive
+networks:
+  proxy: { external: true }
+services:
+  archivebox:
+    image: archivebox/archivebox:0.9.77
+    container_name: archivebox
+    restart: unless-stopped
+    command: server --quick-init 0.0.0.0:8000
+    environment:
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${ARCHIVEBOX_ADMIN_PASSWORD}
+      ALLOWED_HOSTS: archive.${DOMAIN}
+      CSRF_TRUSTED_ORIGINS: https://archive.${DOMAIN}
+      PUBLIC_INDEX: "False"
+      PUBLIC_SNAPSHOTS: "False"
+      PUBLIC_ADD_VIEW: "False"
+      PUID: 1000
+      PGID: 1000
+    volumes: [/mnt/data/archive/archivebox:/data]
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.archivebox.rule: Host(`archive.${DOMAIN}`)
+      traefik.http.services.archivebox.loadbalancer.server.port: "8000"

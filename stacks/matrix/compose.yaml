@@ -9,7 +9,7 @@ networks:
   internal: {}
 x-bridge: &bridge
   restart: unless-stopped
-  depends_on: [synapse]
+  depends_on: [synapse, matrix-db]
   networks: [internal]
 services:
   synapse:

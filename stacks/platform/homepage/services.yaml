@@ -30,7 +30,15 @@
         - Syncthing:    { href: https://sync.home.aperture.blue, icon: syncthing.svg, description: "sync.home.aperture.blue · stack sync", server: local, container: syncthing }
         - Paperless:    { href: https://paperless.home.aperture.blue, icon: paperless-ngx.svg, description: "paperless.home.aperture.blue · stack documents", server: local, container: paperless }
         - Radicale:     { href: https://dav.home.aperture.blue, icon: radicale.svg, description: "dav.home.aperture.blue · stack calendar", server: local, container: radicale }
+        - ArchiveBox:   { href: https://archive.home.aperture.blue, icon: archivebox.svg, description: "archive.home.aperture.blue · stack archive", server: local, container: archivebox }
         - Karakeep:     { href: https://keep.home.aperture.blue, icon: karakeep.svg, description: "keep.home.aperture.blue · stack personal", server: local, container: karakeep }
+    - Messages:
+        - Element:      { href: https://chat.home.aperture.blue, icon: element.svg, description: "chat.home.aperture.blue · stack matrix", server: local, container: element }
+        - Synapse:      { icon: matrix.svg, description: "matrix.home.aperture.blue (homeserver for apps) · stack matrix", server: local, container: synapse }
+        - WhatsApp bridge: { icon: whatsapp.svg, description: "@whatsappbot:aperture.blue", server: local, container: mautrix-whatsapp }
+        - Signal bridge: { icon: signal.svg, description: "@signalbot:aperture.blue", server: local, container: mautrix-signal }
+        - Meta bridge:  { icon: facebook-messenger.svg, description: "Messenger / Instagram", server: local, container: mautrix-meta }
+        - Discord bridge: { icon: discord.svg, description: "@discordbot:aperture.blue", server: local, container: mautrix-discord }
     - AI:
         - Open WebUI:   { href: https://ai.home.aperture.blue, icon: open-webui.svg, description: "ai.home.aperture.blue · stack ai", server: local, container: open-webui }
         - SearXNG:      { href: https://search.home.aperture.blue, icon: searxng.svg, description: "search.home.aperture.blue · stack ai", server: local, container: searxng }

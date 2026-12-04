@@ -1,0 +1,24 @@
+# Mail archive: read-only IMAP copy of each person's mailbox into
+# tank/mail/<person> (Maildir), every 30 min. Configs are per person and
+# outside git: /srv/appdata/mail/<person>.mbsyncrc (template: mail/mbsyncrc.example).
+name: mail
+services:
+  mbsync:
+    image: alpine:3.22
+    container_name: mbsync
+    restart: unless-stopped
+    user: "0:0"
+    command:
+      - sh
+      - -c
+      - |
+        apk add -q isync ca-certificates su-exec >/dev/null
+        while true; do
+          for f in /config/*.mbsyncrc; do [ -e "$$f" ] || continue
+            echo "$$(date -Is) syncing $$f"; su-exec 1000:1000 mbsync -c "$$f" -a || echo "sync failed: $$f"
+          done
+          sleep 1800
+        done
+    volumes:
+      - /srv/appdata/mail:/config:ro
+      - /mnt/data/mail:/mail

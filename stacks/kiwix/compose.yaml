@@ -1,0 +1,16 @@
+# Offline Wikipedia & co. Serves every .zim file in tank/kiwix.
+name: kiwix
+networks:
+  proxy: { external: true }
+services:
+  kiwix:
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2
+    container_name: kiwix
+    restart: unless-stopped
+    command: ["*.zim"]
+    volumes: [/mnt/data/kiwix:/data:ro]
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.kiwix.rule: Host(`wiki.${DOMAIN}`)
+      traefik.http.services.kiwix.loadbalancer.server.port: "8080"
