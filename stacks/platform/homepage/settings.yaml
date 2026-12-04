@@ -1,0 +1,15 @@
+title: nautilus
+theme: dark
+color: slate
+headerStyle: clean
+hideVersion: true
+statusStyle: dot
+layout:
+  Media:          { style: row, columns: 4 }
+  Files & notes:  { style: row, columns: 4 }
+  AI:             { style: row, columns: 4 }
+  Home:           { style: row, columns: 4 }
+  Personal:       { style: row, columns: 4 }
+  Downloads:      { style: row, columns: 4 }
+  Admin:          { style: row, columns: 4 }
+  Background:     { style: row, columns: 4 }

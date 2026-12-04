@@ -13,6 +13,13 @@ services:
       PGID: 1000
     volumes:
       - /srv/appdata/platform/homepage:/app/config
+      - /srv/homelab/stacks/platform/homepage/settings.yaml:/app/config/settings.yaml:ro
+      - /srv/homelab/stacks/platform/homepage/services.yaml:/app/config/services.yaml:ro
+      - /srv/homelab/stacks/platform/homepage/widgets.yaml:/app/config/widgets.yaml:ro
+      - /srv/homelab/stacks/platform/homepage/docker.yaml:/app/config/docker.yaml:ro
+      - /srv/homelab/stacks/platform/homepage/bookmarks.yaml:/app/config/bookmarks.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # container status dots
+      - /mnt/data:/mnt/data:ro                         # disk usage widget
     networks: [proxy]
     labels:
       traefik.enable: "true"
