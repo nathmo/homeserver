@@ -5,7 +5,9 @@
 # GitHub, with variables from stacks/<stack>/.env (which never leaves nautilus).
 # Portainer then owns the stack: edit variables, redeploy, auto-update on push.
 # On redeploy the variables already in Portainer win (your edits there are kept);
-# .env only adds keys Portainer doesn't have yet.
+# .env only adds keys Portainer doesn't have yet, except keys named in
+# OVERRIDE="K1 K2" (bin/set-secret uses this), where the .env value wins.
+# EXISTING_ONLY=1: only redeploy, never create.
 # Needs a Portainer access token in /srv/homelab/.portainer-token
 # (Portainer > My account > Access tokens).
 set -euo pipefail
@@ -25,14 +27,17 @@ deploy() {
   [[ -f stacks/$s/.env ]] || { echo "stacks/$s/.env missing: run bin/gen-secrets" >&2; return 1; }
   env=$(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "stacks/$s/.env" | jq -R 'split("=") | {name: .[0], value: (.[1:] | join("="))}' | jq -s .)
   id=$(api "$API/stacks" | jq -r --arg n "$s" '.[] | select(.Name==$n) | .Id')
-  if [[ -z $id ]]; then
+  if [[ -z $id && -n ${EXISTING_ONLY:-} ]]; then return 0
+  elif [[ -z $id ]]; then
     api -X POST "$API/stacks/create/standalone/repository?endpointId=$EP" -d "$(jq -n \
       --arg n "$s" --arg r "$REPO" --arg f "stacks/$s/compose.yaml" --argjson e "$env" \
       '{name:$n, repositoryURL:$r, repositoryReferenceName:"refs/heads/main", composeFile:$f,
         env:$e, autoUpdate:{interval:"5m"}}')" >/dev/null
     echo "created $s"
   else
-    env=$(api "$API/stacks/$id" | jq --argjson f "$env" '.Env as $p | $p + [$f[] | select(.name as $n | $p | map(.name) | index($n) | not)]')
+    env=$(api "$API/stacks/$id" | jq --argjson f "$env" --arg o " ${OVERRIDE:-} " '
+      [.Env[] | select(.name as $n | $o | contains(" "+$n+" ") | not)] as $p
+      | $p + [$f[] | select(.name as $n | $p | map(.name) | index($n) | not)]')
     api -X PUT "$API/stacks/$id/git/redeploy?endpointId=$EP" -d "$(jq -n --argjson e "$env" \
       '{env:$e, pullImage:true, prune:true, repositoryReferenceName:"refs/heads/main"}')" >/dev/null
     echo "redeployed $s"

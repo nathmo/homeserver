@@ -185,10 +185,13 @@ git clone git@github.com:nathmo/homeserver.git /srv/homelab
 
 ## 7. Portainer (the GUI)
 
+Portainer is the only stack started from the command line, because it
+cannot manage itself:
+
 ```sh
 sudo install -d /srv/appdata /srv/models
 cd /srv/homelab
-cp stacks/portainer/.env.example stacks/portainer/.env   # check LAN_IP
+bin/gen-secrets                 # creates every stacks/*/.env from .env.example
 bin/stack up portainer
 ```
 
@@ -197,7 +200,50 @@ the admin user (Portainer locks the setup page after that; if it does,
 `docker restart portainer` and try again). Put the password in your
 password manager.
 
-Every other stack is started the same way: `bin/stack up <name>`. They
-appear in Portainer, where you can see logs, restart, open a console and
-re-pull images. Change compose files in git, not in Portainer, so the
-repo stays the truth.
+### API token (lets the scripts create stacks)
+
+1. Portainer > top right: your user > **My account** > **Access tokens** >
+   **Add access token**, name it `homelab`, copy the token.
+2. Save it on nautilus without it appearing on screen or in git:
+
+   ```sh
+   cd /srv/homelab
+   read -rsp "token: " t && printf %s "$t" > .portainer-token && chmod 600 .portainer-token; unset t
+   ```
+
+   (paste with Ctrl+Shift+V, then Enter). `.portainer-token` is ignored by git.
+
+## 8. Start every stack
+
+```sh
+cd /srv/homelab
+sudo cp host/systemd/homelab-pull.* /etc/systemd/system/   # edit User= if not nemo
+sudo systemctl daemon-reload && sudo systemctl enable --now homelab-pull.timer
+bin/networks                    # shared Traefik networks
+sudo bin/prepare-dirs           # host folders, owned by 1000:1000
+bin/portainer-deploy infra      # Traefik, Pi-hole, certificates first
+bin/portainer-deploy all        # everything else
+```
+
+Each stack becomes a Portainer **Git stack** pulled from GitHub, with the
+values of its `.env` as Portainer variables. From then on:
+
+- **Variables (passwords, keys, options):** edit them in Portainer >
+  Stacks > *name* > Environment variables > **Update the stack**. Portainer
+  is the truth for variables: a later `bin/portainer-deploy` keeps your
+  edits and only adds keys that are new in `.env.example`.
+- **Secrets you type:** `bin/set-secret <stack> KEY...` asks without
+  echoing, stores it in `.env` and pushes it into Portainer (redeploys).
+- **Compose files:** change them in git, never in Portainer's editor.
+  Portainer polls GitHub every 5 minutes and redeploys on a new commit.
+  Config files (Homepage, Traefik routes, ...) are mounted from
+  `/srv/homelab`, which `homelab-pull.timer` fast-forwards every 5 minutes.
+  If you edit files in `/srv/homelab` by hand the pull stops (it never
+  overwrites your edits): `journalctl -u homelab-pull` shows why.
+- **Logs, restart, console, re-pull images:** in Portainer.
+- **Prepared stacks** (a `.prepared` file says what they wait for) are
+  skipped until enabled: `FORCE=1 bin/portainer-deploy <stack>`.
+
+If Portainer itself is broken, the containers keep running. Emergency
+fallback for one stack: `bin/stack up <name>` (uses `.env`, not
+Portainer's variables; remove it from Portainer first to avoid duplicates).
