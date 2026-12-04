@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO=https://github.com/nathmo/homeserver
-API=https://127.0.0.1:9443/api
+API=https://192.168.3.10:9443/api   # Portainer listens on the LAN IP only
 TOKEN=$(cat .portainer-token)
 SKIP="portainer infra"     # CLI-managed on purpose: they must work without Portainer
 api() { curl -fsSk -H "X-API-Key: $TOKEN" -H "Content-Type: application/json" "$@"; }
