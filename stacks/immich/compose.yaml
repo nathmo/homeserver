@@ -9,6 +9,8 @@ networks:
     ipam: { config: [{ subnet: 172.30.82.0/24 }] }
   edge:    # only to publish the gateway's ports
     ipam: { config: [{ subnet: 172.31.82.0/24 }] }
+  dns:     # CoreDNS's way out: host/bin/wg-host-guard allows DNS to 1.1.1.1/9.9.9.9 only
+    ipam: { config: [{ subnet: 172.31.98.0/24 }] }
 services:
   immich-server:
     container_name: immich_server
@@ -69,6 +71,22 @@ services:
     networks: [internal]
     labels: { homelab.pgdump: "true" }
 
+  wg-dns:
+    # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
+    # forwards the rest to public DNS. Reachable from the tunnel on port 53 only.
+    image: coredns/coredns:1.15.0
+    container_name: dns-immich
+    restart: unless-stopped
+    command: ["-conf", "/Corefile"]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    volumes:
+      - /srv/homelab/host/wg/Corefile:/Corefile:ro
+    networks:
+      share: { ipv4_address: 172.30.82.53 }
+      dns:   { ipv4_address: 172.31.98.53 }
+
   wg-immich:
     # Shared photos: Immich at http://10.82.0.1
     # Web UI: https://vpn-immich.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
@@ -92,6 +110,7 @@ services:
       WG_CIDR: 10.82.0.0/24
       WG_GW: 10.82.0.1
       SHARE_CIDR: 172.30.82.0/24
+      DNS_IP: 172.30.82.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
       FORWARDS: "80>172.30.82.10:2283"
     volumes:
       - /srv/appdata/immich/wg:/etc/wireguard

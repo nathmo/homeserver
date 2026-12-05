@@ -12,14 +12,17 @@ PW=$(grep ^WG_ADMIN_PASSWORD= stacks/$S/.env | cut -d= -f2)
 envof() { docker inspect $C -f '{{range .Config.Env}}{{println .}}{{end}}' | grep "^$1=" | cut -d= -f2-; }
 UIPORT=$(envof PORT); WGPORT=$(envof INIT_PORT); GW=$(envof WG_GW); FWD=$(envof FORWARDS)
 API=http://$LAN:$UIPORT/api; A=(-fsS -u "admin:$PW")
-fail=0; ids=()
-cleanup() { for id in "${ids[@]}"; do curl "${A[@]}" -X DELETE "$API/client/$id" >/dev/null; done
-            docker rm -f wgtest-a wgtest-b >/dev/null 2>&1; }
+fail=0
+# peer() runs in $(...), a subshell: it can't append to an array here, so it also
+# names its peers isolation-test-*; cleanup deletes every client with that name.
+cleanup() { curl "${A[@]}" "$API/client" | jq -r '.[] | select(.name|startswith("isolation-test-")) | .id' \
+              | while read -r id; do curl "${A[@]}" -X DELETE "$API/client/$id" >/dev/null; done
+            docker rm -f wgtest-a wgtest-b >/dev/null 2>&1; rm -f /tmp/wgtest-a.conf /tmp/wgtest-b.conf; }
 trap cleanup EXIT
 
 peer() { # name -> starts container wgtest-<name> connected with a hostile config, prints tunnel IP
   local id; id=$(curl "${A[@]}" -H 'Content-Type: application/json' -X POST "$API/client" \
-      -d "{\"name\":\"isolation-test-$1\",\"expiresAt\":null}" | jq -r .clientId); ids+=("$id")
+      -d "{\"name\":\"isolation-test-$1\",\"expiresAt\":null}" | jq -r .clientId)
   curl "${A[@]}" "$API/client/$id/configuration" \
     | sed -E "s|^AllowedIPs.*|AllowedIPs = 0.0.0.0/0|; s|^Endpoint.*|Endpoint = $LAN:$WGPORT|; /^DNS/d" > /tmp/wgtest-$1.conf
   docker run -d --name wgtest-$1 --cap-add NET_ADMIN --sysctl net.ipv4.conf.all.src_valid_mark=1 \

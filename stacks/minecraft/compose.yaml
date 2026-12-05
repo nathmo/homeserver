@@ -8,6 +8,8 @@ networks:
     ipam: { config: [{ subnet: 172.30.84.0/24 }] }
   edge:    # only to publish the gateway's ports
     ipam: { config: [{ subnet: 172.31.84.0/24 }] }
+  dns:     # CoreDNS's way out: host/bin/wg-host-guard allows DNS to 1.1.1.1/9.9.9.9 only
+    ipam: { config: [{ subnet: 172.31.100.0/24 }] }
 services:
   minecraft:
     # Paper 26.3, offline mode (cracked clients allowed) => players must /register and /login (LoginTo).
@@ -72,6 +74,22 @@ services:
       traefik.http.routers.mcfiles.rule: Host(`mc-files.${DOMAIN}`)
       traefik.http.services.mcfiles.loadbalancer.server.port: "80"
 
+  wg-dns:
+    # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
+    # forwards the rest to public DNS. Reachable from the tunnel on port 53 only.
+    image: coredns/coredns:1.15.0
+    container_name: dns-minecraft
+    restart: unless-stopped
+    command: ["-conf", "/Corefile"]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    volumes:
+      - /srv/homelab/host/wg/Corefile:/Corefile:ro
+    networks:
+      share: { ipv4_address: 172.30.84.53 }
+      dns:   { ipv4_address: 172.31.100.53 }
+
   wg-minecraft:
     # Friends: Minecraft server 10.84.0.1 (port 25565), live map http://10.84.0.1
     # Web UI: https://vpn-minecraft.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
@@ -95,6 +113,7 @@ services:
       WG_CIDR: 10.84.0.0/24
       WG_GW: 10.84.0.1
       SHARE_CIDR: 172.30.84.0/24
+      DNS_IP: 172.30.84.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
       FORWARDS: "25565>172.30.84.10:25565 80>172.30.84.10:8123"
     volumes:
       - /srv/appdata/minecraft/wg:/etc/wireguard

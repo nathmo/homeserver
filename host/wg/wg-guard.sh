@@ -8,6 +8,8 @@
 #     WG_GW       gateway's tunnel IP, e.g. 10.81.0.1 (what clients connect to)
 #     SHARE_CIDR  internal network shared with the app
 #     FORWARDS    "LISTENPORT>APP_IP:APP_PORT ..." (TCP), e.g. "80>172.30.81.10:8096"
+#     DNS_IP      optional: the stack's CoreDNS on the share network; clients'
+#                 DNS to WG_GW:53 (UDP+TCP) goes there and nowhere else
 set -eu
 I=iptables
 
@@ -15,6 +17,9 @@ build() {
   $I -N WGGUARD 2>/dev/null || $I -F WGGUARD
   for f in $FORWARDS; do d=${f#*>}
     $I -A WGGUARD -s "$WG_CIDR" -d "${d%:*}" -p tcp --dport "${d##*:}" -j ACCEPT
+  done
+  for p in ${DNS_IP:+udp tcp}; do
+    $I -A WGGUARD -s "$WG_CIDR" -d "$DNS_IP" -p $p --dport 53 -j ACCEPT
   done
   $I -A WGGUARD -d "$WG_CIDR" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
   $I -A WGGUARD -s "$WG_CIDR" -j DROP          # anything else from a client, incl. client-to-client
@@ -24,6 +29,9 @@ build() {
   $I -t nat -N WGNAT 2>/dev/null || $I -t nat -F WGNAT
   for f in $FORWARDS; do
     $I -t nat -A WGNAT -s "$WG_CIDR" -d "$WG_GW" -p tcp --dport "${f%%>*}" -j DNAT --to-destination "${f#*>}"
+  done
+  for p in ${DNS_IP:+udp tcp}; do
+    $I -t nat -A WGNAT -s "$WG_CIDR" -d "$WG_GW" -p $p --dport 53 -j DNAT --to-destination "$DNS_IP:53"
   done
   $I -t nat -N WGMASQ 2>/dev/null || $I -t nat -F WGMASQ
   $I -t nat -A WGMASQ -s "$WG_CIDR" -d "$SHARE_CIDR" -j MASQUERADE

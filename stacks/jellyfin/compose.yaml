@@ -8,6 +8,8 @@ networks:
     ipam: { config: [{ subnet: 172.30.81.0/24 }] }
   edge:    # only to publish the gateway's ports
     ipam: { config: [{ subnet: 172.31.81.0/24 }] }
+  dns:     # CoreDNS's way out: host/bin/wg-host-guard allows DNS to 1.1.1.1/9.9.9.9 only
+    ipam: { config: [{ subnet: 172.31.97.0/24 }] }
 services:
   jellyfin:
     image: jellyfin/jellyfin:12.4
@@ -52,6 +54,22 @@ services:
       traefik.http.routers.seerr.rule: Host(`requests.${DOMAIN}`)
       traefik.http.services.seerr.loadbalancer.server.port: "5055"
 
+  wg-dns:
+    # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
+    # forwards the rest to public DNS. Reachable from the tunnel on port 53 only.
+    image: coredns/coredns:1.15.0
+    container_name: dns-jellyfin
+    restart: unless-stopped
+    command: ["-conf", "/Corefile"]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    volumes:
+      - /srv/homelab/host/wg/Corefile:/Corefile:ro
+    networks:
+      share: { ipv4_address: 172.30.81.53 }
+      dns:   { ipv4_address: 172.31.97.53 }
+
   wg-jellyfin:
     # Friends & grandparents: Jellyfin http://10.81.0.1, requests :5055.
     # Download manager (friend): Sonarr :8989, Radarr :7878, Prowlarr :9696, SABnzbd :8080, Bazarr :6767
@@ -76,6 +94,7 @@ services:
       WG_CIDR: 10.81.0.0/24
       WG_GW: 10.81.0.1
       SHARE_CIDR: 172.30.81.0/24
+      DNS_IP: 172.30.81.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
       FORWARDS: "80>172.30.81.10:8096 5055>172.30.81.11:5055 8989>172.30.81.20:8989 7878>172.30.81.21:7878 9696>172.30.81.22:9696 8080>172.30.81.23:8080 6767>172.30.81.24:6767"
     volumes:
       - /srv/appdata/jellyfin/wg:/etc/wireguard

@@ -1,0 +1,26 @@
+# DNS for friends' WireGuard profiles (one CoreDNS per gateway, same file).
+# Profiles carry "DNS = <gateway IP>": only DNS goes through the tunnel, the
+# friend's web traffic still goes out directly. Names of the shared apps are
+# answered here (every gateway knows all of them: a PC can have two tunnels
+# up); everything else goes to public resolvers. No query log is kept.
+friends.aperture.blue {
+    hosts {
+        10.81.0.1 jellyfin.friends.aperture.blue requests.friends.aperture.blue
+        10.81.0.1 sonarr.friends.aperture.blue radarr.friends.aperture.blue prowlarr.friends.aperture.blue
+        10.81.0.1 sabnzbd.friends.aperture.blue bazarr.friends.aperture.blue
+        10.82.0.1 photos.friends.aperture.blue
+        10.84.0.1 mc.friends.aperture.blue map.friends.aperture.blue
+    }
+    errors
+}
+# household names are never answered to friends
+home.aperture.blue {
+    template ANY ANY {
+        rcode NXDOMAIN
+    }
+}
+. {
+    forward . 1.1.1.1 9.9.9.9
+    cache 300
+    errors
+}
