@@ -3,12 +3,16 @@
 # does not create them as root. Safe to re-run. Needs sudo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for d in stacks/*/; do
+{ for d in stacks/*/; do
   [[ -f $d/compose.yaml ]] || continue
   s=$(basename "$d"); env=$d.env; [[ -f $env ]] || env=$d.env.example
   docker compose --project-directory "$d" --env-file "$env" config --format json 2>/dev/null \
     | jq -r '.services[].volumes[]? | select(.type=="bind") | .source'
-done | grep -E '^/(srv/appdata|srv/models|mnt/data|mnt/scratch)/' | sort -u | while read -r p; do
+done
+# folders inside the mounts that apps expect (Jellyfin libraries, Sonarr/Radarr
+# root folders, SABnzbd's finished downloads)
+printf '%s\n' /mnt/data/media/movies /mnt/data/media/shows /mnt/data/media/downloads
+} | grep -E '^/(srv/appdata|srv/models|mnt/data|mnt/scratch)/' | sort -u | while read -r p; do
   [[ $p == *.* && ! -d $p ]] && continue     # a file (e.g. settings.yml), not a folder
   [[ -e $p ]] || { sudo install -d -o 1000 -g 1000 "$p"; echo "created $p"; }
 done

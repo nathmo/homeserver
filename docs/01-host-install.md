@@ -217,8 +217,6 @@ password manager.
 
 ```sh
 cd /srv/homelab
-sudo cp host/systemd/homelab-pull.* /etc/systemd/system/   # edit User= if not nemo
-sudo systemctl daemon-reload && sudo systemctl enable --now homelab-pull.timer
 bin/networks                    # shared Traefik networks
 sudo bin/prepare-dirs           # host folders, owned by 1000:1000
 bin/portainer-deploy infra      # Traefik, Pi-hole, certificates first
@@ -235,11 +233,12 @@ values of its `.env` as Portainer variables. From then on:
 - **Secrets you type:** `bin/set-secret <stack> KEY...` asks without
   echoing, stores it in `.env` and pushes it into Portainer (redeploys).
 - **Compose files:** change them in git, never in Portainer's editor.
-  Portainer polls GitHub every 5 minutes and redeploys on a new commit.
-  Config files (Homepage, Traefik routes, ...) are mounted from
-  `/srv/homelab`, which `homelab-pull.timer` fast-forwards every 5 minutes.
-  If you edit files in `/srv/homelab` by hand the pull stops (it never
-  overwrites your edits): `journalctl -u homelab-pull` shows why.
+  Config files (Homepage, Traefik routes, DNS, ...) are mounted from
+  `/srv/homelab`, which is **only updated when you pull it** (on purpose:
+  if the GitHub repo were ever lost or tampered with, nothing on nautilus
+  changes until you look). After a change on GitHub:
+  `git -C /srv/homelab pull --ff-only`, then redeploy the stack in
+  Portainer (or `bin/portainer-deploy <stack>`).
 - **Logs, restart, console, re-pull images:** in Portainer.
 - **Prepared stacks** (a `.prepared` file says what they wait for) are
   skipped until enabled: `FORCE=1 bin/portainer-deploy <stack>`.

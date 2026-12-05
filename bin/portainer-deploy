@@ -3,7 +3,9 @@
 # Stacks with a .prepared file are skipped until their prerequisite exists (FORCE=1 to deploy anyway).
 # Creates (or redeploys) stacks/<stack> in Portainer as a Git stack pulled from
 # GitHub, with variables from stacks/<stack>/.env (which never leaves nautilus).
-# Portainer then owns the stack: edit variables, redeploy, auto-update on push.
+# Portainer then owns the stack: edit variables, redeploy. No auto-update: a
+# change on GitHub reaches nautilus only when you redeploy (Portainer > stack >
+# "Pull and redeploy", or this script), so a lost/tampered repo can't spread.
 # On redeploy the variables already in Portainer win (your edits there are kept);
 # .env only adds keys Portainer doesn't have yet, except keys named in
 # OVERRIDE="K1 K2" (bin/set-secret uses this), where the .env value wins.
@@ -32,7 +34,7 @@ deploy() {
     api -X POST "$API/stacks/create/standalone/repository?endpointId=$EP" -d "$(jq -n \
       --arg n "$s" --arg r "$REPO" --arg f "stacks/$s/compose.yaml" --argjson e "$env" \
       '{name:$n, repositoryURL:$r, repositoryReferenceName:"refs/heads/main", composeFile:$f,
-        env:$e, autoUpdate:{interval:"5m"}}')" >/dev/null
+        env:$e}')" >/dev/null
     echo "created $s"
   else
     env=$(api "$API/stacks/$id" | jq --argjson f "$env" --arg o " ${OVERRIDE:-} " '

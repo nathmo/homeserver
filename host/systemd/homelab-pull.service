@@ -1,9 +1,0 @@
-[Unit]
-Description=Fast-forward /srv/homelab to GitHub (config files mounted by the stacks)
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-User=nemo
-ExecStart=/usr/bin/git -C /srv/homelab pull -q --ff-only

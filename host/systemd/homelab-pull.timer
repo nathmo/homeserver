@@ -1,9 +1,0 @@
-[Unit]
-Description=Pull /srv/homelab every 5 minutes (same pace as Portainer's Git polling)
-
-[Timer]
-OnBootSec=2min
-OnUnitActiveSec=5min
-
-[Install]
-WantedBy=timers.target
