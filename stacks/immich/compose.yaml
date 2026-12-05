@@ -71,7 +71,7 @@ services:
     labels: { homelab.pgdump: "true" }
 
   friends-web:
-    # Start page + names without ports for this gateway's clients
+    # HTTPS entry for this gateway's clients: same names as at home + start page
     # (stacks/immich/friends). Only on the internal share network.
     image: caddy:2.11.9-alpine
     container_name: friends-immich
@@ -83,6 +83,19 @@ services:
     volumes:
       - /srv/homelab/stacks/immich/friends/Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/homelab/stacks/immich/friends/index.html:/srv/index.html:ro
+      - /srv/appdata/infra/friend-certs/friends-immich.home.aperture.blue:/certs:ro   # from infra's certs-dumper
+    # Caddy picks up a renewed certificate (checked every 5 min).
+    entrypoint:
+      - sh
+      - -c
+      - |
+        caddy run --config /etc/caddy/Caddyfile --adapter caddyfile & P=$$!
+        m=$$(stat -c %Y /certs/cert.pem)
+        while sleep 300; do
+          kill -0 $$P || exit 1
+          n=$$(stat -c %Y /certs/cert.pem)
+          [ "$$n" != "$$m" ] && caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --force && m=$$n
+        done
     networks:
       share: { ipv4_address: 172.30.82.5 }
       proxy-immich: {}                    # household preview: https://friends-immich.${DOMAIN}
@@ -134,7 +147,7 @@ services:
       WG_GW: 10.82.0.1
       SHARE_CIDR: 172.30.82.0/24
       DNS_IP: 172.30.82.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
-      FORWARDS: "80>172.30.82.5:80 2283>172.30.82.10:2283"
+      FORWARDS: "80>172.30.82.5:80 443>172.30.82.5:443 2283>172.30.82.10:2283"
     volumes:
       - /srv/appdata/immich/wg:/etc/wireguard
       - /lib/modules:/lib/modules:ro

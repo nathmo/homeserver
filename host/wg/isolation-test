@@ -46,19 +46,24 @@ echo "   peer a=$IPA peer b=$IPB"
 for f in $FWD; do p=${f%%>*}
   expect must-open "app via $GW:$p" sh -c "nc -z -w4 $GW $p || curl -s -m4 -o /dev/null http://$GW:$p/"
 done
+CF=stacks/$S/friends/Caddyfile
+NAMES=$( [[ -f $CF ]] && sed -n 's|^https://\([^ ]*\) {|\1|p' $CF )
 if [[ -n $DNS_IP ]]; then
-  expect must-open  "DNS: jellyfin.friends.aperture.blue via $GW" sh -c "nslookup jellyfin.friends.aperture.blue $GW | grep -q 10.81.0.1"
+  N1=$(echo "$NAMES" | head -1)
+  [[ -n $N1 ]] && expect must-open "DNS: $N1 -> $GW" sh -c "nslookup $N1 $GW | grep -qE '^Address: $GW\$'"
   expect must-open  "DNS: public name (example.com) via $GW"     sh -c "nslookup example.com $GW | grep -q 'Address.*[0-9]\.[0-9]' "
-  expect must-block "DNS: household name vault.home. via $GW"    sh -c "nslookup vault.home.aperture.blue $GW | grep -q 192.168"
+  expect must-block "DNS: household name vault.home. via $GW"    sh -c "nslookup vault.home.aperture.blue $GW | grep -qE '^Address: [0-9.]+\$'"
   expect must-block "DNS: Docker names (jellyfin) via $GW"       sh -c "nslookup jellyfin $GW | grep -q 172."
   expect must-block "resolver: other port $DNS_IP:8080"          nc -z -w4 $DNS_IP 8080
   expect must-block "public DNS 1.1.1.1 directly"                nslookup -timeout=3 example.com 1.1.1.1
 fi
-if [[ -f stacks/$S/friends/Caddyfile ]]; then
-  expect must-open "start page http://friends.aperture.blue" sh -c "curl -s -m4 --resolve friends.aperture.blue:80:$GW http://friends.aperture.blue/ | grep -q '<h1>'"
-  for h in $(sed -n 's|^http://\([^ ]*\) {|\1|p' stacks/$S/friends/Caddyfile); do
-    expect must-open "$h (via start-page proxy)" sh -c "curl -s -m6 -o /dev/null -w '%{http_code}' --resolve $h:80:$GW http://$h/ | grep -qv -e 000 -e 502"
-  done
+for h in $NAMES; do   # real certificate check (no -k)
+  expect must-open "https://$h (valid cert)" sh -c "curl -s -m8 -o /dev/null -w '%{http_code}' --resolve $h:443:$GW https://$h/ | grep -qv -e 000 -e 502"
+done
+if [[ -n $NAMES ]]; then
+  expect must-open  "short address http://friends.aperture.blue" sh -c "curl -s -m4 -o /dev/null -w '%{redirect_url}' --resolve friends.aperture.blue:80:$GW http://friends.aperture.blue/ | grep -q friends-"
+  expect must-block "vault. through the VPN's HTTPS (SNI)"       sh -c "curl -sk -m6 --resolve vault.home.aperture.blue:443:$GW https://vault.home.aperture.blue/ | grep -qi vaultwarden"
+  expect must-block "vault. through the VPN's HTTPS (Host header)" sh -c "curl -sk -m6 --resolve $N1:443:$GW -H 'Host: vault.home.aperture.blue' https://$N1/ | grep -qi vaultwarden"
 fi
 expect must-block "nautilus SSH 192.168.3.10:22"      nc -z -w4 192.168.3.10 22
 expect must-block "Portainer 192.168.3.10:9443"       nc -z -w4 192.168.3.10 9443

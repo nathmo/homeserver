@@ -1,25 +1,24 @@
 # DNS for friends' WireGuard profiles (one CoreDNS per gateway, same file).
 # Profiles carry "DNS = <gateway IP>": only DNS goes through the tunnel, the
-# friend's web traffic still goes out directly. Names of the shared apps are
-# answered here (every gateway knows all of them: a PC can have two tunnels
-# up). friends.aperture.blue itself = the start page of the gateway in use
-# (WG_GW env). Everything else goes to public resolvers. No query log is kept.
-friends.aperture.blue {
+# friend's web traffic still goes out directly.
+# The shared apps keep their household names; here they point at the VPN
+# gateway instead of nautilus (every gateway knows all of them: a PC can have
+# two tunnels up). No other *.home.aperture.blue name is answered.
+# friends.aperture.blue = short address of the start page of the VPN in use.
+# Everything else goes to public resolvers. No query log is kept.
+home.aperture.blue {
     hosts {
-        {$WG_GW} friends.aperture.blue
-        10.81.0.1 jellyfin.friends.aperture.blue requests.friends.aperture.blue
-        10.81.0.1 sonarr.friends.aperture.blue radarr.friends.aperture.blue prowlarr.friends.aperture.blue
-        10.81.0.1 sabnzbd.friends.aperture.blue bazarr.friends.aperture.blue
-        10.82.0.1 photos.friends.aperture.blue
-        10.84.0.1 mc.friends.aperture.blue map.friends.aperture.blue files.friends.aperture.blue
+        10.81.0.1 friends-jellyfin.home.aperture.blue jellyfin.home.aperture.blue requests.home.aperture.blue sonarr.home.aperture.blue radarr.home.aperture.blue prowlarr.home.aperture.blue sabnzbd.home.aperture.blue bazarr.home.aperture.blue
+        10.82.0.1 friends-immich.home.aperture.blue photos.home.aperture.blue
+        10.84.0.1 friends-minecraft.home.aperture.blue mc.home.aperture.blue map.home.aperture.blue mc-files.home.aperture.blue
     }
     errors
 }
-# household names are never answered to friends
-home.aperture.blue {
-    template ANY ANY {
-        rcode NXDOMAIN
+friends.aperture.blue {
+    hosts {
+        {$WG_GW} friends.aperture.blue
     }
+    errors
 }
 . {
     forward . 1.1.1.1 9.9.9.9

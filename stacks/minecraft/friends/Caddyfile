@@ -1,21 +1,45 @@
-# Friend-side web entry for this gateway (port 80 through the tunnel).
-# Routes by name to the apps on the share network; anything else gets the
-# start page (http://friends.aperture.blue).
+# Friend-side HTTPS entry of this VPN (gateway ports 80/443 land here).
+# Same names as at home: the VPN's resolver (host/wg/Corefile) points them at
+# this gateway. Certificate: only this VPN's names (infra friend-certs.yml).
 {
 	auto_https off
-	admin off
 	persist_config off
 }
 
-http://map.friends.aperture.blue {
+(cert) {
+	tls /certs/cert.pem /certs/key.pem
+}
+
+https://map.home.aperture.blue {
+	import cert
 	reverse_proxy 172.30.84.10:8123
 }
 
-http://files.friends.aperture.blue {
+https://mc-files.home.aperture.blue {
+	import cert
 	reverse_proxy 172.30.84.11:80
 }
 
-:80 {
+# start page
+https://friends-minecraft.home.aperture.blue {
+	import cert
 	root * /srv
 	file_server
+}
+
+# short address for friends
+http://friends.aperture.blue {
+	redir https://friends-minecraft.home.aperture.blue{uri}
+}
+
+:80 {
+	# the household preview arrives from Traefik (already HTTPS outside)
+	@traefik header X-Forwarded-Proto https
+	handle @traefik {
+		root * /srv
+		file_server
+	}
+	handle {
+		redir https://{host}{uri}
+	}
 }
