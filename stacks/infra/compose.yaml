@@ -49,6 +49,11 @@ services:
       - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,9.9.9.9:53
       - --certificatesresolvers.le.acme.caserver=${ACME_CA_SERVER}
       - --certificatesresolvers.le.acme.storage=/acme/${ACME_STORAGE}
+      # second resolver: per-VPN certificates for the friend-side proxies (traefik/dynamic/friend-certs.yml)
+      - --certificatesresolvers.friends.acme.dnschallenge.provider=ovh
+      - --certificatesresolvers.friends.acme.dnschallenge.resolvers=1.1.1.1:53,9.9.9.9:53
+      - --certificatesresolvers.friends.acme.caserver=${ACME_CA_SERVER}
+      - --certificatesresolvers.friends.acme.storage=/acme/friends-${ACME_STORAGE}
       - --api.dashboard=true
       - --log.level=INFO
     environment:
@@ -94,6 +99,30 @@ services:
       traefik.http.routers.pihole.middlewares: pihole-admin
       traefik.http.middlewares.pihole-admin.redirectregex.regex: "^https://([^/]+)/?$$"
       traefik.http.middlewares.pihole-admin.redirectregex.replacement: "https://$${1}/admin/"
+
+  certs-dumper:
+    # Copies the per-VPN certificates out of friends-acme.json for the friend-side
+    # proxies (only those; the wildcard stays inside Traefik). Re-dumps on renewal.
+    image: ldez/traefik-certs-dumper:v2.11.4
+    container_name: certs-dumper
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["traefik-certs-dumper"]
+    command:
+      - file
+      - --version=v3
+      - --source=/acme/friends-${ACME_STORAGE}
+      - --dest=/certs
+      - --domain-subdir
+      - --crt-name=cert
+      - --crt-ext=.pem
+      - --key-name=key
+      - --key-ext=.pem
+      - --watch
+      - --post-hook=chown -R 1000:1000 /certs
+    volumes:
+      - /srv/appdata/infra/acme:/acme:ro
+      - /srv/appdata/infra/friend-certs:/certs
 
   whoami:
     image: traefik/whoami:v1.12.0

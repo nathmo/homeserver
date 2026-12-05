@@ -1,0 +1,34 @@
+# Certificates for the friend-side proxies (stacks/<vpn>/friends): one per VPN,
+# covering ONLY that VPN's names, from a separate resolver "friends" with its own
+# storage (friends-acme.json). The *.home wildcard key never leaves Traefik.
+# certs-dumper (infra) writes them to /srv/appdata/infra/friend-certs/<main>/.
+# These routers only anchor the certificates; the path never matches anything.
+http:
+  routers:
+    cert-friends-jellyfin:
+      entryPoints: [websecure]
+      rule: Host(`friends-jellyfin.home.aperture.blue`) && PathPrefix(`/.well-known/cert-anchor-never-used`)
+      service: noop@internal
+      tls:
+        certResolver: friends
+        domains:
+          - main: friends-jellyfin.home.aperture.blue
+            sans: [jellyfin.home.aperture.blue, requests.home.aperture.blue, sonarr.home.aperture.blue, radarr.home.aperture.blue, prowlarr.home.aperture.blue, sabnzbd.home.aperture.blue, bazarr.home.aperture.blue]
+    cert-friends-immich:
+      entryPoints: [websecure]
+      rule: Host(`friends-immich.home.aperture.blue`) && PathPrefix(`/.well-known/cert-anchor-never-used`)
+      service: noop@internal
+      tls:
+        certResolver: friends
+        domains:
+          - main: friends-immich.home.aperture.blue
+            sans: [photos.home.aperture.blue]
+    cert-friends-minecraft:
+      entryPoints: [websecure]
+      rule: Host(`friends-minecraft.home.aperture.blue`) && PathPrefix(`/.well-known/cert-anchor-never-used`)
+      service: noop@internal
+      tls:
+        certResolver: friends
+        domains:
+          - main: friends-minecraft.home.aperture.blue
+            sans: [map.home.aperture.blue, mc-files.home.aperture.blue]
