@@ -12,10 +12,9 @@ services:
       CLI_ARGS: --lowvram
     volumes:
       - /srv/models/comfyui:/root
-    deploy:
-      resources:
-        reservations:
-          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    # GPU via CDI (/var/run/cdi/nvidia.yaml): survives "systemctl daemon-reload",
+    # which silently cuts the GPU off containers using the old nvidia hook.
+    devices: [nvidia.com/gpu=all]
     networks: [proxy]
     labels:
       traefik.enable: "true"

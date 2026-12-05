@@ -24,10 +24,9 @@ services:
       - /srv/appdata/jellyfin/cache:/cache
       - /mnt/data/media:/media:ro
       - /mnt/data/music:/music:ro
-    deploy:
-      resources:
-        reservations:
-          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    # GPU via CDI (/var/run/cdi/nvidia.yaml): survives "systemctl daemon-reload",
+    # which silently cuts the GPU off containers using the old nvidia hook.
+    devices: [nvidia.com/gpu=all]
     networks:
       proxy-jellyfin: {}
       share: { ipv4_address: 172.30.81.10 }

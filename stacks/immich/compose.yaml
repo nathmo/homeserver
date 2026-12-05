@@ -44,10 +44,9 @@ services:
       MACHINE_LEARNING_MODEL_TTL: 300
     volumes:
       - /srv/appdata/immich/model-cache:/cache
-    deploy:
-      resources:
-        reservations:
-          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
+    # GPU via CDI (/var/run/cdi/nvidia.yaml): survives "systemctl daemon-reload",
+    # which silently cuts the GPU off containers using the old nvidia hook.
+    devices: [nvidia.com/gpu=all]
     networks: [internal]
   redis:
     container_name: immich_redis
