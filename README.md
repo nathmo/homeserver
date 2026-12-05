@@ -8,6 +8,17 @@ Everything here is plain Docker Compose plus Markdown runbooks you can
 follow over SSH. Secrets never live in this repo: every stack has a
 committed `.env.example`, and the real `.env` is ignored by git.
 
+## Everyday commands (on nautilus, in /srv/homelab)
+
+| Command | Does |
+| --- | --- |
+| `bin/creds [filter]` | print generated logins (address, user, password) |
+| `bin/set-secret <stack> KEY` | store a secret you type (hidden), pushes it to Portainer |
+| `bin/portainer-deploy <stack>` | create / redeploy a stack in Portainer |
+| `bin/setup-media` | wire Jellyfin, Radarr, Sonarr, Prowlarr, Bazarr, Seerr together |
+| `git pull --ff-only` | take the latest repo (nothing pulls automatically) |
+| `host/wg/isolation-test <stack>` | prove a friend VPN only reaches its apps |
+
 ## Layout
 
 ```

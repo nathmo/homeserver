@@ -240,6 +240,9 @@ values of its `.env` as Portainer variables. From then on:
   `git -C /srv/homelab pull --ff-only`, then redeploy the stack in
   Portainer (or `bin/portainer-deploy <stack>`).
 - **Logs, restart, console, re-pull images:** in Portainer.
+- **Logins:** `bin/creds` prints every generated login (address, user,
+  password) to your terminal; `bin/creds arr` or `bin/creds vpn` filters.
+- **Media apps wired together:** `bin/setup-media` (see `stacks/jellyfin/README.md`).
 - **Prepared stacks** (a `.prepared` file says what they wait for) are
   skipped until enabled: `FORCE=1 bin/portainer-deploy <stack>`.
 
