@@ -2,6 +2,7 @@
 
 - Jellyfin:
     - VPN:            { href: https://vpn-jellyfin.home.aperture.blue, icon: wireguard.svg, description: "vpn-jellyfin.home.aperture.blue", server: local, container: wg-jellyfin }
+    - Start page:     { href: https://friends-jellyfin.home.aperture.blue, icon: mdi-view-dashboard, description: "http://friends.aperture.blue", server: local, container: friends-jellyfin }
     - Jellyfin:       { href: https://jellyfin.home.aperture.blue, icon: jellyfin.svg, description: "jellyfin.home.aperture.blue", server: local, container: jellyfin }
     - Seerr:          { href: https://requests.home.aperture.blue, icon: jellyseerr.svg, description: "requests.home.aperture.blue", server: local, container: seerr }
     - Prowlarr:       { href: https://prowlarr.home.aperture.blue, icon: prowlarr.svg, description: "prowlarr.home.aperture.blue", server: local, container: prowlarr }
@@ -12,10 +13,12 @@
 
 - Immich:
     - VPN:            { href: https://vpn-immich.home.aperture.blue, icon: wireguard.svg, description: "vpn-immich.home.aperture.blue", server: local, container: wg-immich }
+    - Start page:     { href: https://friends-immich.home.aperture.blue, icon: mdi-view-dashboard, description: "http://friends.aperture.blue", server: local, container: friends-immich }
     - Immich:         { href: https://photos.home.aperture.blue, icon: immich.svg, description: "photos.home.aperture.blue", server: local, container: immich_server }
 
 - Minecraft:
     - VPN:            { href: https://vpn-minecraft.home.aperture.blue, icon: wireguard.svg, description: "vpn-minecraft.home.aperture.blue", server: local, container: wg-minecraft }
+    - Start page:     { href: https://friends-minecraft.home.aperture.blue, icon: mdi-view-dashboard, description: "http://friends.aperture.blue", server: local, container: friends-minecraft }
     - Server:         { icon: minecraft.svg, description: "Paper 26.3 · mc.friends.aperture.blue", server: local, container: minecraft }
     - Map:            { href: https://map.home.aperture.blue, icon: mdi-map, description: "map.home.aperture.blue", server: local, container: minecraft }
     - Files:          { href: https://mc-files.home.aperture.blue, icon: filebrowser.svg, description: "mc-files.home.aperture.blue", server: local, container: minecraft-files }

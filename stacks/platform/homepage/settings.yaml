@@ -6,7 +6,7 @@ hideVersion: true
 statusStyle: dot
 layout:
   Jellyfin: { style: row, columns: 4 }
-  Immich: { style: row, columns: 2 }
+  Immich: { style: row, columns: 3 }
   Minecraft: { style: row, columns: 4 }
   Music: { style: row, columns: 2 }
   Files: { style: row, columns: 5 }

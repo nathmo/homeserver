@@ -68,6 +68,12 @@ services:
       - /srv/homelab/stacks/jellyfin/friends/index.html:/srv/index.html:ro
     networks:
       share: { ipv4_address: 172.30.81.5 }
+      proxy-jellyfin: {}                    # household preview: https://friends-jellyfin.${DOMAIN}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy-jellyfin
+      traefik.http.routers.friends-jellyfin.rule: Host(`friends-jellyfin.${DOMAIN}`)
+      traefik.http.services.friends-jellyfin.loadbalancer.server.port: "80"
 
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,

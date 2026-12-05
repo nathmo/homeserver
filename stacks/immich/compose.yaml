@@ -85,6 +85,12 @@ services:
       - /srv/homelab/stacks/immich/friends/index.html:/srv/index.html:ro
     networks:
       share: { ipv4_address: 172.30.82.5 }
+      proxy-immich: {}                    # household preview: https://friends-immich.${DOMAIN}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy-immich
+      traefik.http.routers.friends-immich.rule: Host(`friends-immich.${DOMAIN}`)
+      traefik.http.services.friends-immich.loadbalancer.server.port: "80"
 
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
