@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Usage: bin/creds [filter]     e.g. bin/creds, bin/creds arr, bin/creds vpn
+# Prints the logins that live in the stacks' variables, so you can sign in fast.
+# Values come from Portainer (the truth once a stack is deployed), else from
+# stacks/<stack>/.env. Run it on nautilus; it prints secrets to YOUR terminal
+# only. Accounts you created yourself are in Vaultwarden, listed at the end.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+D=home.aperture.blue
+API=https://192.168.3.10:9443/api
+STACKS=$( [[ -f .portainer-token ]] && curl -fsSk -H "X-API-Key: $(cat .portainer-token)" $API/stacks 2>/dev/null || echo '[]')
+val() { # stack VAR
+  local v; v=$(jq -r --arg s "$1" --arg k "$2" '.[] | select(.Name==$s) | .Env[]? | select(.name==$k) | .value' <<<"$STACKS")
+  [[ -z $v && -f stacks/$1/.env ]] && v=$(grep -m1 "^$2=" "stacks/$1/.env" | cut -d= -f2-)
+  printf %s "${v:-?}"
+}
+f=${1:-}
+row() { # name url user password
+  [[ -z $f || "${1,,} $2" == *"${f,,}"* ]] || return 0
+  printf '%-16s %-42s %-10s %s\n' "$1" "$2" "$3" "$4"
+}
+printf '%-16s %-42s %-10s %s\n' SERVICE ADDRESS USER PASSWORD
+AU=$(val arr ARR_USERNAME); AP=$(val arr ARR_PASSWORD)
+for a in sonarr radarr prowlarr sabnzbd bazarr; do row "${a^} (arr)" "https://$a.$D" "$AU" "$AP"; done
+for s in jellyfin immich minecraft; do row "VPN $s" "https://vpn-$s.$D" admin "$(val $s WG_ADMIN_PASSWORD)"; done
+row "Minecraft files" "https://mc-files.$D"        admin  "$(val minecraft MC_FILES_PASSWORD)"
+row "ArchiveBox"      "https://archive.$D"         admin  "$(val archive ARCHIVEBOX_ADMIN_PASSWORD)"
+row "Pi-hole"         "https://pihole.$D"          "-"    "$(val infra PIHOLE_PASSWORD)"
+row "Traefik"         "https://traefik.$D"         admin  "$(val infra TRAEFIK_DASHBOARD_PASSWORD)"
+row "Vaultwarden adm" "https://vault.$D/admin"     token  "$(val personal VAULTWARDEN_ADMIN_TOKEN)"
+[[ -z $f ]] && cat <<TXT
+
+Your own accounts (keep them in Vaultwarden): Jellyfin (also Seerr), Immich,
+Open WebUI, Navidrome, Aurral, Paperless, Karakeep, Uptime Kuma, Syncthing,
+Home Assistant, Portainer, Matrix/Element, Vaultwarden itself.
+TXT
+exit 0

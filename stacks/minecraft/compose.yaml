@@ -64,7 +64,19 @@ services:
     container_name: minecraft-files
     restart: unless-stopped
     user: 1000:1000
-    command: ["--root", "/srv", "--database", "/database/filebrowser.db", "--address", "0.0.0.0", "--port", "80"]
+    # Login admin / MC_FILES_PASSWORD (Portainer variable; bin/creds minecraft), applied at every start.
+    environment:
+      FB_PASSWORD: ${MC_FILES_PASSWORD}
+    entrypoint:
+      - tini
+      - --
+      - sh
+      - -c
+      - |
+        DB=/database/filebrowser.db
+        if [ -f $$DB ]; then filebrowser users update admin -p "$$FB_PASSWORD" -d $$DB >/dev/null
+        else filebrowser config init -d $$DB >/dev/null && filebrowser users add admin "$$FB_PASSWORD" --perm.admin -d $$DB >/dev/null; fi
+        exec /init.sh --root /srv --database $$DB --address 0.0.0.0 --port 80
     volumes:
       - /mnt/data/games/minecraft:/srv
       - /srv/appdata/minecraft/filebrowser:/database
