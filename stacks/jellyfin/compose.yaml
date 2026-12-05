@@ -89,7 +89,7 @@ services:
       traefik.http.services.friends-jellyfin.loadbalancer.server.port: "80"
 
   wg-dns:
-    # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
+    # Resolver for this gateway's clients (host/wg/Corefile): gives the shared apps their household names (-> this gateway),
     # forwards the rest to public DNS. Reachable from the tunnel on port 53 only.
     image: coredns/coredns:1.15.0
     container_name: dns-jellyfin
@@ -130,7 +130,7 @@ services:
       WG_CIDR: 10.81.0.0/24
       WG_GW: 10.81.0.1
       SHARE_CIDR: 172.30.81.0/24
-      DNS_IP: 172.30.81.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
+      DNS_IP: 172.30.81.53            # profiles use DNS = WG_GW: same names as at home (jellyfin.home.aperture.blue -> gateway)
       FORWARDS: "80>172.30.81.5:80 443>172.30.81.5:443 8096>172.30.81.10:8096 5055>172.30.81.11:5055 8989>172.30.81.20:8989 7878>172.30.81.21:7878 9696>172.30.81.22:9696 8080>172.30.81.23:8080 6767>172.30.81.24:6767"
     volumes:
       - /srv/appdata/jellyfin/wg:/etc/wireguard

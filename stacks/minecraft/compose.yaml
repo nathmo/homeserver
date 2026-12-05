@@ -82,7 +82,7 @@ services:
       - /srv/appdata/minecraft/filebrowser:/database
     networks:
       proxy: {}
-      share: { ipv4_address: 172.30.84.11 }   # friends: http://files.friends.aperture.blue
+      share: { ipv4_address: 172.30.84.11 }   # friends: https://mc-files.home.aperture.blue via the VPN
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy
@@ -125,7 +125,7 @@ services:
       traefik.http.services.friends-minecraft.loadbalancer.server.port: "80"
 
   wg-dns:
-    # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
+    # Resolver for this gateway's clients (host/wg/Corefile): gives the shared apps their household names (-> this gateway),
     # forwards the rest to public DNS. Reachable from the tunnel on port 53 only.
     image: coredns/coredns:1.15.0
     container_name: dns-minecraft
@@ -165,7 +165,7 @@ services:
       WG_CIDR: 10.84.0.0/24
       WG_GW: 10.84.0.1
       SHARE_CIDR: 172.30.84.0/24
-      DNS_IP: 172.30.84.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
+      DNS_IP: 172.30.84.53            # profiles use DNS = WG_GW: same names as at home (jellyfin.home.aperture.blue -> gateway)
       FORWARDS: "25565>172.30.84.10:25565 80>172.30.84.5:80 443>172.30.84.5:443 8123>172.30.84.10:8123"
     volumes:
       - /srv/appdata/minecraft/wg:/etc/wireguard

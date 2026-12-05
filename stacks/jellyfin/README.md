@@ -136,7 +136,6 @@ Same as Radarr with root folder `/data/shows`, SABnzbd category `tv`,
 
 ## Friends (through the Jellyfin VPN)
 
-With the VPN on they open `http://friends.aperture.blue`: a start page with
-Jellyfin (`http://jellyfin.friends.aperture.blue`, also the server address
-in the Jellyfin apps), Requests and the download apps. Details in
-`docs/02-vpn-gateways.md`.
+With the VPN on they use the same addresses as you (`https://jellyfin.home.aperture.blue`,
+`https://requests.home.aperture.blue`, ...), or the start page
+`http://friends.aperture.blue`. Details in `docs/02-vpn-gateways.md`.
