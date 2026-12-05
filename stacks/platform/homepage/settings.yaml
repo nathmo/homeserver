@@ -5,7 +5,14 @@ headerStyle: clean
 hideVersion: true
 statusStyle: dot
 layout:
-  Jellyfin VPN · friends & family (UDP 51821): { style: row, columns: 3 }
-  Immich VPN · shared photos (UDP 51822):      { style: row, columns: 2 }
-  Minecraft VPN · friends (UDP 51824):         { style: row, columns: 2 }
-  Household only · LAN or admin VPN:           { style: row, columns: 4 }
+  Jellyfin: { style: row, columns: 4 }
+  Immich: { style: row, columns: 2 }
+  Minecraft: { style: row, columns: 4 }
+  Music: { style: row, columns: 2 }
+  Files: { style: row, columns: 5 }
+  Messages: { style: row, columns: 3 }
+  AI: { style: row, columns: 2 }
+  Home: { style: row, columns: 2 }
+  Personal: { style: row, columns: 2 }
+  Admin: { style: row, columns: 4 }
+  Background: { style: row, columns: 3 }

@@ -71,12 +71,30 @@ services:
     networks: [internal]
     labels: { homelab.pgdump: "true" }
 
+  friends-web:
+    # Start page + names without ports for this gateway's clients
+    # (stacks/immich/friends). Only on the internal share network.
+    image: caddy:2.11.9-alpine
+    container_name: friends-immich
+    restart: unless-stopped
+    user: 1000:1000
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/data, /config]
+    volumes:
+      - /srv/homelab/stacks/immich/friends/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/homelab/stacks/immich/friends/index.html:/srv/index.html:ro
+    networks:
+      share: { ipv4_address: 172.30.82.5 }
+
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
     # forwards the rest to public DNS. Reachable from the tunnel on port 53 only.
     image: coredns/coredns:1.15.0
     container_name: dns-immich
     restart: unless-stopped
+    environment:
+      WG_GW: 10.82.0.1              # Corefile: friends.aperture.blue -> this gateway's start page
     command: ["-conf", "/Corefile"]
     read_only: true
     cap_drop: [ALL]
@@ -111,7 +129,7 @@ services:
       WG_GW: 10.82.0.1
       SHARE_CIDR: 172.30.82.0/24
       DNS_IP: 172.30.82.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
-      FORWARDS: "80>172.30.82.10:2283"
+      FORWARDS: "80>172.30.82.5:80 2283>172.30.82.10:2283"
     volumes:
       - /srv/appdata/immich/wg:/etc/wireguard
       - /lib/modules:/lib/modules:ro

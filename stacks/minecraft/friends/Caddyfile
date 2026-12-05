@@ -1,0 +1,21 @@
+# Friend-side web entry for this gateway (port 80 through the tunnel).
+# Routes by name to the apps on the share network; anything else gets the
+# start page (http://friends.aperture.blue).
+{
+	auto_https off
+	admin off
+	persist_config off
+}
+
+http://map.friends.aperture.blue {
+	reverse_proxy 172.30.84.10:8123
+}
+
+http://files.friends.aperture.blue {
+	reverse_proxy 172.30.84.11:80
+}
+
+:80 {
+	root * /srv
+	file_server
+}

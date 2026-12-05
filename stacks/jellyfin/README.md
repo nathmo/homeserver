@@ -102,7 +102,7 @@ Same as Radarr with root folder `/data/shows`, SABnzbd category `tv`,
 3. **Configure Jellyfin**:
    - *API key*: the `seerr` key from Jellyfin.
    - *External URL*: `https://jellyfin.home.aperture.blue` (the "Play on
-     Jellyfin" links; friends use `http://jellyfin.friends.aperture.blue`).
+     Jellyfin" links).
    - *Forgot Password URL*: leave empty.
    - **Save Changes**, then **Sync Libraries**, then switch **Movies** and
      **Shows** on. *Start Scan* is optional. **Continue** unlocks now.
@@ -120,11 +120,7 @@ Same as Radarr with root folder `/data/shows`, SABnzbd category `tv`,
 
 ## Friends (through the Jellyfin VPN)
 
-With the VPN on, they open (DNS works through the tunnel, see
-`docs/02-vpn-gateways.md`):
-
-| App | Address |
-| --- | --- |
-| Jellyfin (also in the Jellyfin phone/TV apps) | `http://jellyfin.friends.aperture.blue` |
-| Requests | `http://requests.friends.aperture.blue:5055` |
-| Download manager (the friend who runs it) | `http://sonarr.friends.aperture.blue:8989`, `radarr…:7878`, `prowlarr…:9696`, `sabnzbd…:8080`, `bazarr…:6767` |
+With the VPN on they open `http://friends.aperture.blue`: a start page with
+Jellyfin (`http://jellyfin.friends.aperture.blue`, also the server address
+in the Jellyfin apps), Requests and the download apps. Details in
+`docs/02-vpn-gateways.md`.

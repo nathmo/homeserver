@@ -54,12 +54,30 @@ services:
       traefik.http.routers.seerr.rule: Host(`requests.${DOMAIN}`)
       traefik.http.services.seerr.loadbalancer.server.port: "5055"
 
+  friends-web:
+    # Start page + names without ports for this gateway's clients
+    # (stacks/jellyfin/friends). Only on the internal share network.
+    image: caddy:2.11.9-alpine
+    container_name: friends-jellyfin
+    restart: unless-stopped
+    user: 1000:1000
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/data, /config]
+    volumes:
+      - /srv/homelab/stacks/jellyfin/friends/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/homelab/stacks/jellyfin/friends/index.html:/srv/index.html:ro
+    networks:
+      share: { ipv4_address: 172.30.81.5 }
+
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
     # forwards the rest to public DNS. Reachable from the tunnel on port 53 only.
     image: coredns/coredns:1.15.0
     container_name: dns-jellyfin
     restart: unless-stopped
+    environment:
+      WG_GW: 10.81.0.1              # Corefile: friends.aperture.blue -> this gateway's start page
     command: ["-conf", "/Corefile"]
     read_only: true
     cap_drop: [ALL]
@@ -95,7 +113,7 @@ services:
       WG_GW: 10.81.0.1
       SHARE_CIDR: 172.30.81.0/24
       DNS_IP: 172.30.81.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
-      FORWARDS: "80>172.30.81.10:8096 5055>172.30.81.11:5055 8989>172.30.81.20:8989 7878>172.30.81.21:7878 9696>172.30.81.22:9696 8080>172.30.81.23:8080 6767>172.30.81.24:6767"
+      FORWARDS: "80>172.30.81.5:80 8096>172.30.81.10:8096 5055>172.30.81.11:5055 8989>172.30.81.20:8989 7878>172.30.81.21:7878 9696>172.30.81.22:9696 8080>172.30.81.23:8080 6767>172.30.81.24:6767"
     volumes:
       - /srv/appdata/jellyfin/wg:/etc/wireguard
       - /lib/modules:/lib/modules:ro

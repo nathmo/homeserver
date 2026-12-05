@@ -2,14 +2,16 @@
 # Profiles carry "DNS = <gateway IP>": only DNS goes through the tunnel, the
 # friend's web traffic still goes out directly. Names of the shared apps are
 # answered here (every gateway knows all of them: a PC can have two tunnels
-# up); everything else goes to public resolvers. No query log is kept.
+# up). friends.aperture.blue itself = the start page of the gateway in use
+# (WG_GW env). Everything else goes to public resolvers. No query log is kept.
 friends.aperture.blue {
     hosts {
+        {$WG_GW} friends.aperture.blue
         10.81.0.1 jellyfin.friends.aperture.blue requests.friends.aperture.blue
         10.81.0.1 sonarr.friends.aperture.blue radarr.friends.aperture.blue prowlarr.friends.aperture.blue
         10.81.0.1 sabnzbd.friends.aperture.blue bazarr.friends.aperture.blue
         10.82.0.1 photos.friends.aperture.blue
-        10.84.0.1 mc.friends.aperture.blue map.friends.aperture.blue
+        10.84.0.1 mc.friends.aperture.blue map.friends.aperture.blue files.friends.aperture.blue
     }
     errors
 }

@@ -68,11 +68,30 @@ services:
     volumes:
       - /mnt/data/games/minecraft:/srv
       - /srv/appdata/minecraft/filebrowser:/database
-    networks: [proxy]
+    networks:
+      proxy: {}
+      share: { ipv4_address: 172.30.84.11 }   # friends: http://files.friends.aperture.blue
     labels:
       traefik.enable: "true"
+      traefik.docker.network: proxy
       traefik.http.routers.mcfiles.rule: Host(`mc-files.${DOMAIN}`)
       traefik.http.services.mcfiles.loadbalancer.server.port: "80"
+
+  friends-web:
+    # Start page + names without ports for this gateway's clients
+    # (stacks/minecraft/friends). Only on the internal share network.
+    image: caddy:2.11.9-alpine
+    container_name: friends-minecraft
+    restart: unless-stopped
+    user: 1000:1000
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/data, /config]
+    volumes:
+      - /srv/homelab/stacks/minecraft/friends/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/homelab/stacks/minecraft/friends/index.html:/srv/index.html:ro
+    networks:
+      share: { ipv4_address: 172.30.84.5 }
 
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): answers *.friends.aperture.blue,
@@ -80,6 +99,8 @@ services:
     image: coredns/coredns:1.15.0
     container_name: dns-minecraft
     restart: unless-stopped
+    environment:
+      WG_GW: 10.84.0.1              # Corefile: friends.aperture.blue -> this gateway's start page
     command: ["-conf", "/Corefile"]
     read_only: true
     cap_drop: [ALL]
@@ -114,7 +135,7 @@ services:
       WG_GW: 10.84.0.1
       SHARE_CIDR: 172.30.84.0/24
       DNS_IP: 172.30.84.53            # profiles use DNS = WG_GW: names like jellyfin.friends.aperture.blue
-      FORWARDS: "25565>172.30.84.10:25565 80>172.30.84.10:8123"
+      FORWARDS: "25565>172.30.84.10:25565 80>172.30.84.5:80 8123>172.30.84.10:8123"
     volumes:
       - /srv/appdata/minecraft/wg:/etc/wireguard
       - /lib/modules:/lib/modules:ro
