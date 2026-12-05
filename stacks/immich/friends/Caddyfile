@@ -16,15 +16,15 @@ https://photos.home.aperture.blue {
 }
 
 # start page
-https://friends-immich.home.aperture.blue {
+https://dash-immich.home.aperture.blue {
 	import cert
 	root * /srv
 	file_server
 }
 
 # short address for friends
-http://friends.aperture.blue {
-	redir https://friends-immich.home.aperture.blue{uri}
+http://dash.aperture.blue {
+	redir https://dash-immich.home.aperture.blue{uri}
 }
 
 :80 {

@@ -6,9 +6,9 @@ service, no other friend. The household itself uses the router's WireGuard.
 
 | Gateway | Router: forward UDP to 192.168.3.10 | Manage profiles | Friends open |
 | --- | --- | --- | --- |
-| wg-jellyfin | 51821 | https://vpn-jellyfin.home.aperture.blue | `http://friends.aperture.blue` → start page (Jellyfin, requests, download apps; their login: `ARR_USERNAME`/`ARR_PASSWORD`, set by `bin/arr-auth`) |
-| wg-immich | 51822 | https://vpn-immich.home.aperture.blue | `http://friends.aperture.blue` (Immich) |
-| wg-minecraft | 51824 | https://vpn-minecraft.home.aperture.blue | `http://friends.aperture.blue` (server address, map, files) |
+| wg-jellyfin | 51821 | https://vpn-jellyfin.home.aperture.blue | `http://dash.aperture.blue` → start page (Jellyfin, requests, download apps; their login: `ARR_USERNAME`/`ARR_PASSWORD`, set by `bin/arr-auth`) |
+| wg-immich | 51822 | https://vpn-immich.home.aperture.blue | `http://dash.aperture.blue` (Immich) |
+| wg-minecraft | 51824 | https://vpn-minecraft.home.aperture.blue | `http://dash.aperture.blue` (server address, map, files) |
 
 Login: `admin`, password = `WG_ADMIN_PASSWORD` in the stack's variables
 (Portainer, or `grep WG_ADMIN /srv/homelab/stacks/<stack>/.env`).
@@ -30,11 +30,11 @@ So friends and you use the same links, with HTTPS:
 
 | VPN | Start page | Names |
 | --- | --- | --- |
-| Jellyfin | `https://friends-jellyfin.home.aperture.blue` | `jellyfin.` `requests.` `sonarr.` `radarr.` `prowlarr.` `sabnzbd.` `bazarr.` |
-| Immich | `https://friends-immich.home.aperture.blue` | `photos.` |
-| Minecraft | `https://friends-minecraft.home.aperture.blue` | `map.` `mc-files.`, game server `mc.home.aperture.blue` |
+| Jellyfin | `https://dash-jellyfin.home.aperture.blue` | `jellyfin.` `requests.` `sonarr.` `radarr.` `prowlarr.` `sabnzbd.` `bazarr.` |
+| Immich | `https://dash-immich.home.aperture.blue` | `photos.` |
+| Minecraft | `https://dash-minecraft.home.aperture.blue` | `map.` `mc-files.`, game server `mc.home.aperture.blue` |
 
-Short address for friends: `http://friends.aperture.blue` (redirects to the
+Short address: `http://dash.aperture.blue` (redirects to the
 start page of the VPN in use). In the Jellyfin and Immich apps the server is
 `https://jellyfin.home.aperture.blue` / `https://photos.home.aperture.blue`.
 

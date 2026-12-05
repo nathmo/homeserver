@@ -61,7 +61,7 @@ for h in $NAMES; do   # real certificate check (no -k)
   expect must-open "https://$h (valid cert)" sh -c "curl -s -m8 -o /dev/null -w '%{http_code}' --resolve $h:443:$GW https://$h/ | grep -qv -e 000 -e 502"
 done
 if [[ -n $NAMES ]]; then
-  expect must-open  "short address http://friends.aperture.blue" sh -c "curl -s -m4 -o /dev/null -w '%{redirect_url}' --resolve friends.aperture.blue:80:$GW http://friends.aperture.blue/ | grep -q friends-"
+  expect must-open  "short address http://dash.aperture.blue" sh -c "curl -s -m4 -o /dev/null -w '%{redirect_url}' --resolve dash.aperture.blue:80:$GW http://dash.aperture.blue/ | grep -q dash-"
   expect must-block "vault. through the VPN's HTTPS (SNI)"       sh -c "curl -sk -m6 --resolve vault.home.aperture.blue:443:$GW https://vault.home.aperture.blue/ | grep -qi vaultwarden"
   expect must-block "vault. through the VPN's HTTPS (Host header)" sh -c "curl -sk -m6 --resolve $N1:443:$GW -H 'Host: vault.home.aperture.blue' https://$N1/ | grep -qi vaultwarden"
 fi

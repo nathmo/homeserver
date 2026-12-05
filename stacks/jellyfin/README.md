@@ -138,4 +138,4 @@ Same as Radarr with root folder `/data/shows`, SABnzbd category `tv`,
 
 With the VPN on they use the same addresses as you (`https://jellyfin.home.aperture.blue`,
 `https://requests.home.aperture.blue`, ...), or the start page
-`http://friends.aperture.blue`. Details in `docs/02-vpn-gateways.md`.
+`http://dash.aperture.blue`. Details in `docs/02-vpn-gateways.md`.

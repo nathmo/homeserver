@@ -46,15 +46,15 @@ https://bazarr.home.aperture.blue {
 }
 
 # start page
-https://friends-jellyfin.home.aperture.blue {
+https://dash-jellyfin.home.aperture.blue {
 	import cert
 	root * /srv
 	file_server
 }
 
 # short address for friends
-http://friends.aperture.blue {
-	redir https://friends-jellyfin.home.aperture.blue{uri}
+http://dash.aperture.blue {
+	redir https://dash-jellyfin.home.aperture.blue{uri}
 }
 
 :80 {

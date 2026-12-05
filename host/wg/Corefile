@@ -4,19 +4,19 @@
 # The shared apps keep their household names; here they point at the VPN
 # gateway instead of nautilus (every gateway knows all of them: a PC can have
 # two tunnels up). No other *.home.aperture.blue name is answered.
-# friends.aperture.blue = short address of the start page of the VPN in use.
+# dash.aperture.blue = short address of the start page of the VPN in use.
 # Everything else goes to public resolvers. No query log is kept.
 home.aperture.blue {
     hosts {
-        10.81.0.1 friends-jellyfin.home.aperture.blue jellyfin.home.aperture.blue requests.home.aperture.blue sonarr.home.aperture.blue radarr.home.aperture.blue prowlarr.home.aperture.blue sabnzbd.home.aperture.blue bazarr.home.aperture.blue
-        10.82.0.1 friends-immich.home.aperture.blue photos.home.aperture.blue
-        10.84.0.1 friends-minecraft.home.aperture.blue mc.home.aperture.blue map.home.aperture.blue mc-files.home.aperture.blue
+        10.81.0.1 dash-jellyfin.home.aperture.blue jellyfin.home.aperture.blue requests.home.aperture.blue sonarr.home.aperture.blue radarr.home.aperture.blue prowlarr.home.aperture.blue sabnzbd.home.aperture.blue bazarr.home.aperture.blue
+        10.82.0.1 dash-immich.home.aperture.blue photos.home.aperture.blue
+        10.84.0.1 dash-minecraft.home.aperture.blue mc.home.aperture.blue map.home.aperture.blue mc-files.home.aperture.blue
     }
     errors
 }
-friends.aperture.blue {
+dash.aperture.blue {
     hosts {
-        {$WG_GW} friends.aperture.blue
+        {$WG_GW} dash.aperture.blue
     }
     errors
 }

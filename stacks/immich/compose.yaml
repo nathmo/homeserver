@@ -83,7 +83,7 @@ services:
     volumes:
       - /srv/homelab/stacks/immich/friends/Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/homelab/stacks/immich/friends/index.html:/srv/index.html:ro
-      - /srv/appdata/infra/friend-certs/friends-immich.home.aperture.blue:/certs:ro   # from infra's certs-dumper
+      - /srv/appdata/infra/friend-certs/dash-immich.home.aperture.blue:/certs:ro   # from infra's certs-dumper
     # Caddy picks up a renewed certificate (checked every 5 min).
     entrypoint:
       - sh
@@ -98,12 +98,12 @@ services:
         done
     networks:
       share: { ipv4_address: 172.30.82.5 }
-      proxy-immich: {}                    # household preview: https://friends-immich.${DOMAIN}
+      proxy-immich: {}                    # household preview: https://dash-immich.${DOMAIN}
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy-immich
-      traefik.http.routers.friends-immich.rule: Host(`friends-immich.${DOMAIN}`)
-      traefik.http.services.friends-immich.loadbalancer.server.port: "80"
+      traefik.http.routers.dash-immich.rule: Host(`dash-immich.${DOMAIN}`)
+      traefik.http.services.dash-immich.loadbalancer.server.port: "80"
 
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): gives the shared apps their household names (-> this gateway),
@@ -112,7 +112,7 @@ services:
     container_name: dns-immich
     restart: unless-stopped
     environment:
-      WG_GW: 10.82.0.1              # Corefile: friends.aperture.blue -> this gateway's start page
+      WG_GW: 10.82.0.1              # Corefile: dash.aperture.blue -> this gateway's start page
     command: ["-conf", "/Corefile"]
     read_only: true
     cap_drop: [ALL]

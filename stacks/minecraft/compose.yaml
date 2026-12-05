@@ -102,7 +102,7 @@ services:
     volumes:
       - /srv/homelab/stacks/minecraft/friends/Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/homelab/stacks/minecraft/friends/index.html:/srv/index.html:ro
-      - /srv/appdata/infra/friend-certs/friends-minecraft.home.aperture.blue:/certs:ro   # from infra's certs-dumper
+      - /srv/appdata/infra/friend-certs/dash-minecraft.home.aperture.blue:/certs:ro   # from infra's certs-dumper
     # Caddy picks up a renewed certificate (checked every 5 min).
     entrypoint:
       - sh
@@ -117,12 +117,12 @@ services:
         done
     networks:
       share: { ipv4_address: 172.30.84.5 }
-      proxy: {}                    # household preview: https://friends-minecraft.${DOMAIN}
+      proxy: {}                    # household preview: https://dash-minecraft.${DOMAIN}
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy
-      traefik.http.routers.friends-minecraft.rule: Host(`friends-minecraft.${DOMAIN}`)
-      traefik.http.services.friends-minecraft.loadbalancer.server.port: "80"
+      traefik.http.routers.dash-minecraft.rule: Host(`dash-minecraft.${DOMAIN}`)
+      traefik.http.services.dash-minecraft.loadbalancer.server.port: "80"
 
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): gives the shared apps their household names (-> this gateway),
@@ -131,7 +131,7 @@ services:
     container_name: dns-minecraft
     restart: unless-stopped
     environment:
-      WG_GW: 10.84.0.1              # Corefile: friends.aperture.blue -> this gateway's start page
+      WG_GW: 10.84.0.1              # Corefile: dash.aperture.blue -> this gateway's start page
     command: ["-conf", "/Corefile"]
     read_only: true
     cap_drop: [ALL]

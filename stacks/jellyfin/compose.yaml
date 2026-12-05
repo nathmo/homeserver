@@ -66,7 +66,7 @@ services:
     volumes:
       - /srv/homelab/stacks/jellyfin/friends/Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/homelab/stacks/jellyfin/friends/index.html:/srv/index.html:ro
-      - /srv/appdata/infra/friend-certs/friends-jellyfin.home.aperture.blue:/certs:ro   # from infra's certs-dumper
+      - /srv/appdata/infra/friend-certs/dash-jellyfin.home.aperture.blue:/certs:ro   # from infra's certs-dumper
     # Caddy picks up a renewed certificate (checked every 5 min).
     entrypoint:
       - sh
@@ -81,12 +81,12 @@ services:
         done
     networks:
       share: { ipv4_address: 172.30.81.5 }
-      proxy-jellyfin: {}                    # household preview: https://friends-jellyfin.${DOMAIN}
+      proxy-jellyfin: {}                    # household preview: https://dash-jellyfin.${DOMAIN}
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy-jellyfin
-      traefik.http.routers.friends-jellyfin.rule: Host(`friends-jellyfin.${DOMAIN}`)
-      traefik.http.services.friends-jellyfin.loadbalancer.server.port: "80"
+      traefik.http.routers.dash-jellyfin.rule: Host(`dash-jellyfin.${DOMAIN}`)
+      traefik.http.services.dash-jellyfin.loadbalancer.server.port: "80"
 
   wg-dns:
     # Resolver for this gateway's clients (host/wg/Corefile): gives the shared apps their household names (-> this gateway),
@@ -95,7 +95,7 @@ services:
     container_name: dns-jellyfin
     restart: unless-stopped
     environment:
-      WG_GW: 10.81.0.1              # Corefile: friends.aperture.blue -> this gateway's start page
+      WG_GW: 10.81.0.1              # Corefile: dash.aperture.blue -> this gateway's start page
     command: ["-conf", "/Corefile"]
     read_only: true
     cap_drop: [ALL]
