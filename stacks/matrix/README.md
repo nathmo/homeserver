@@ -20,7 +20,7 @@ Start a chat with the bot, send `login`, follow the instructions:
 | --- | --- | --- |
 | WhatsApp | `@whatsappbot:aperture.blue` | QR code from the WhatsApp app (Linked devices) |
 | Signal | `@signalbot:aperture.blue` | QR code from the Signal app (Linked devices) |
-| Messenger / Instagram | `@metabot:aperture.blue` | cookies from a logged-in browser (bot explains) |
+| Messenger / Instagram | `@facebookbot:aperture.blue` | cookies from a logged-in browser (bot explains) |
 | Discord | `@discordbot:aperture.blue` | QR code from the Discord app |
 | Telegram | `@telegrambot:aperture.blue` | phone number (after enabling, see below) |
 

@@ -57,6 +57,10 @@ Adding an app to a VPN: its name in `host/wg/Corefile`, in the VPN's
 `friend-certs.yml` sans, a site in its `friends/Caddyfile`, a link in
 `friends/index.html`; then pull, redeploy infra + the stack, restart
 `dns-<stack>`, run the isolation test.
+If Traefik doesn't issue the changed certificate (no new folder in
+`/srv/appdata/infra/friend-certs/`), it thinks the old one still covers it:
+`docker stop traefik && sudo mv /srv/appdata/infra/acme/friends-acme.json{,.old} && docker start traefik`,
+wait ~2 min, `docker restart friends-<stack>`, then delete the `.old` file.
 
 Catch: while the VPN is switched on, the friend's DNS depends on nautilus.
 If nautilus is down, their internet looks dead until they switch the VPN
