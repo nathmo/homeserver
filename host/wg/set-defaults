@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: host/wg/set-defaults <jellyfin|immich|minecraft>
 # Sets wg-easy's defaults for NEW client configs (safe to re-run):
-#   - DNS = the gateway (its CoreDNS answers *.friends.aperture.blue, forwards the rest);
+#   - DNS = the gateway (its CoreDNS gives the shared apps their household names, forwards the rest);
 #     only DNS rides the tunnel, the friend's internet stays direct
 #   - AllowedIPs = only the gateway's tunnel IP
 #   - keepalive 25 s (devices behind home routers stay reachable)
