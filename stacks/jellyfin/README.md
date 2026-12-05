@@ -1,5 +1,21 @@
 # Jellyfin, downloads and Seerr: first setup
 
+**Shortcut:** after the Jellyfin wizard (step 1, first part: your admin
+account) and Seerr's Jellyfin sign-in (step 3, items 1–3), run
+
+```sh
+bin/setup-media
+```
+
+It wires everything else together with the API keys it reads from the apps'
+own config files (libraries, NVENC, root folders, SABnzbd in Radarr/Sonarr,
+Jellyfin refresh, Prowlarr → Radarr/Sonarr, Bazarr → Sonarr/Radarr, Seerr →
+Radarr/Sonarr, finishes Seerr's wizard). Safe to re-run: it only adds what
+is missing. Left for you: the Usenet provider in SABnzbd, indexers in
+Prowlarr (they sync to Radarr/Sonarr by themselves), subtitle providers in
+Bazarr, and users. The manual steps below are what it does, for reference.
+
+
 Do it in this order: Jellyfin → the download apps (arr stack) → Seerr.
 Seerr needs Jellyfin libraries and the Radarr/Sonarr root folders to exist,
 otherwise its **Continue** button stays disabled.

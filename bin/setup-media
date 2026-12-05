@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Wire the media apps together so nothing has to be pasted between web UIs.
+
+Usage: bin/setup-media            (on nautilus; safe to re-run, only adds what is missing)
+
+Reads every API key from the apps' own config files under /srv/appdata, then:
+  Jellyfin  Movies + Shows libraries, NVENC transcoding, Traefik as known proxy
+  Radarr    root /data/movies, SABnzbd (category movies), Jellyfin refresh, renaming
+  Sonarr    root /data/shows,  SABnzbd (category tv),     Jellyfin refresh, renaming
+  Prowlarr  pushes its indexers to Radarr and Sonarr
+  Bazarr    connected to Sonarr and Radarr
+  Seerr     Radarr + Sonarr servers, application URL, finishes the setup wizard
+
+Still by hand (they are yours, not the apps'): the Usenet provider in SABnzbd,
+the indexers in Prowlarr, the Jellyfin admin account, Bazarr subtitle providers.
+
+Needs a Jellyfin API key: taken from Seerr's settings if Seerr already knows
+Jellyfin, else from JELLYFIN_API_KEY in stacks/jellyfin/.env
+(Jellyfin > Dashboard > API Keys > +, then: bin/set-secret jellyfin JELLYFIN_API_KEY).
+"""
+import json, re, sys, urllib.request, urllib.parse, urllib.error, os
+
+APPDATA = "/srv/appdata"
+DOMAIN = "home.aperture.blue"
+# fixed addresses on the jellyfin share network (stacks/jellyfin, stacks/arr)
+JF, SEERR = "http://172.30.81.10:8096", "http://172.30.81.11:5055"
+SONARR, RADARR = "http://172.30.81.20:8989", "http://172.30.81.21:7878"
+PROWLARR, SAB, BAZARR = "http://172.30.81.22:9696", "http://172.30.81.23:8080", "http://172.30.81.24:6767"
+TRAEFIK_NET = "172.20.0.0/16"   # proxy-jellyfin, where Traefik talks to Jellyfin
+
+def call(method, url, headers, body=None, form=False):
+    data = None
+    h = dict(headers)
+    if body is not None:
+        if form:
+            data = urllib.parse.urlencode(body).encode()
+            h["Content-Type"] = "application/x-www-form-urlencoded"
+        else:
+            data = json.dumps(body).encode()
+            h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read()
+            return json.loads(raw) if raw.strip() else None
+    except urllib.error.HTTPError as e:
+        sys.exit(f"!! {method} {url} -> {e.code}: {e.read()[:400].decode(errors='replace')}")
+
+def ok(msg): print(f"  + {msg}")
+def same(msg): print(f"  = {msg}")
+
+def xml_key(app):
+    t = open(f"{APPDATA}/arr/{app}/config.xml").read()
+    return re.search(r"<ApiKey>([^<]+)</ApiKey>", t).group(1)
+
+def ini_key():
+    t = open(f"{APPDATA}/arr/sabnzbd/sabnzbd.ini").read()
+    return re.search(r"^api_key = (\S+)", t, re.M).group(1)
+
+def bazarr_key():
+    t = open(f"{APPDATA}/arr/bazarr/config/config.yaml").read()
+    m = re.search(r"^auth:\n(?:  .*\n)*?  apikey: '?([0-9a-f]+)'?", t, re.M)
+    return m.group(1)
+
+seerr_settings = json.load(open(f"{APPDATA}/jellyfin/seerr/settings.json"))
+jf_key = seerr_settings.get("jellyfin", {}).get("apiKey")
+if not jf_key:
+    env = open("/srv/homelab/stacks/jellyfin/.env").read() if os.path.exists("/srv/homelab/stacks/jellyfin/.env") else ""
+    m = re.search(r"^JELLYFIN_API_KEY=(\S+)", env, re.M)
+    jf_key = m.group(1) if m else sys.exit("No Jellyfin API key: see the header of this script.")
+
+K = dict(sonarr=xml_key("sonarr"), radarr=xml_key("radarr"), prowlarr=xml_key("prowlarr"),
+         sab=ini_key(), bazarr=bazarr_key(), seerr=seerr_settings["main"]["apiKey"], jellyfin=jf_key)
+JH = {"Authorization": f'MediaBrowser Token="{jf_key}"'}
+
+# ---------------------------------------------------------------- Jellyfin
+print("Jellyfin")
+libs = {l["Name"]: l for l in call("GET", f"{JF}/Library/VirtualFolders", JH)}
+for name, ctype, path in (("Movies", "movies", "/media/movies"), ("Shows", "tvshows", "/media/shows")):
+    if any(path in l.get("Locations", []) for l in libs.values()):
+        same(f"library {name}")
+    else:
+        q = urllib.parse.urlencode({"name": name, "collectionType": ctype, "paths": path, "refreshLibrary": "true"})
+        call("POST", f"{JF}/Library/VirtualFolders?{q}", JH, {"LibraryOptions": {}})
+        ok(f"library {name} -> {path}")
+enc = call("GET", f"{JF}/System/Configuration/encoding", JH)
+want = {"HardwareAccelerationType": "nvenc", "EnableHardwareEncoding": True, "AllowHevcEncoding": True,
+        "HardwareDecodingCodecs": ["h264", "hevc", "mpeg2video", "vc1", "vp8", "vp9", "av1"]}
+if all(enc.get(k) == v for k, v in want.items()):
+    same("NVENC transcoding")
+else:
+    enc.update(want); call("POST", f"{JF}/System/Configuration/encoding", JH, enc); ok("NVENC transcoding")
+net = call("GET", f"{JF}/System/Configuration/network", JH)
+if TRAEFIK_NET in (net.get("KnownProxies") or []):
+    same("Traefik as known proxy")
+else:
+    net["KnownProxies"] = (net.get("KnownProxies") or []) + [TRAEFIK_NET]
+    call("POST", f"{JF}/System/Configuration/network", JH, net); ok("Traefik as known proxy (applies after a Jellyfin restart)")
+
+# ---------------------------------------------------------------- Radarr / Sonarr
+def field_set(fields, values):
+    for f in fields:
+        if f["name"] in values: f["value"] = values[f["name"]]
+    return fields
+
+def arr(name, base, key, root, cat_field, cat, rename_key):
+    print(name.capitalize())
+    H = {"X-Api-Key": key}; api = f"{base}/api/v3"
+    if any(r["path"].rstrip("/") == root for r in call("GET", f"{api}/rootfolder", H)):
+        same(f"root folder {root}")
+    else:
+        call("POST", f"{api}/rootfolder", H, {"path": root}); ok(f"root folder {root}")
+    if any(d["implementation"] == "Sabnzbd" for d in call("GET", f"{api}/downloadclient", H)):
+        same("download client SABnzbd")
+    else:
+        s = next(x for x in call("GET", f"{api}/downloadclient/schema", H) if x["implementation"] == "Sabnzbd")
+        s.update(name="SABnzbd", enable=True)
+        field_set(s["fields"], {"host": "sabnzbd", "port": 8080, "apiKey": K["sab"], cat_field: cat, "useSsl": False})
+        call("POST", f"{api}/downloadclient", H, s); ok(f"download client SABnzbd (category {cat})")
+    if any(n["implementation"] == "MediaBrowser" for n in call("GET", f"{api}/notification", H)):
+        same("Jellyfin library refresh")
+    else:
+        s = next(x for x in call("GET", f"{api}/notification/schema", H) if x["implementation"] == "MediaBrowser")
+        s.update(name="Jellyfin", onDownload=True, onUpgrade=True, onRename=True)
+        field_set(s["fields"], {"host": "jellyfin", "port": 8096, "apiKey": K["jellyfin"], "useSsl": False,
+                                "notify": False, "updateLibrary": True})
+        call("POST", f"{api}/notification", H, s); ok("Jellyfin library refresh")
+    naming = call("GET", f"{api}/config/naming", H)
+    if naming.get(rename_key):
+        same("renaming on")
+    else:
+        naming[rename_key] = True; call("PUT", f"{api}/config/naming/{naming['id']}", H, naming); ok("renaming on")
+
+arr("radarr", RADARR, K["radarr"], "/data/movies", "movieCategory", "movies", "renameMovies")
+arr("sonarr", SONARR, K["sonarr"], "/data/shows", "tvCategory", "tv", "renameEpisodes")
+
+# ---------------------------------------------------------------- Prowlarr
+print("Prowlarr")
+PH = {"X-Api-Key": K["prowlarr"]}
+apps = call("GET", f"{PROWLARR}/api/v1/applications", PH)
+schema = call("GET", f"{PROWLARR}/api/v1/applications/schema", PH)
+for impl, url, key in (("Radarr", "http://radarr:7878", K["radarr"]), ("Sonarr", "http://sonarr:8989", K["sonarr"])):
+    if any(a["implementation"] == impl for a in apps):
+        same(f"app {impl}")
+        continue
+    s = next(x for x in schema if x["implementation"] == impl)
+    s.update(name=impl, syncLevel="fullSync")
+    field_set(s["fields"], {"prowlarrUrl": "http://prowlarr:9696", "baseUrl": url, "apiKey": key})
+    call("POST", f"{PROWLARR}/api/v1/applications", PH, s); ok(f"app {impl} (indexers sync to it)")
+
+# ---------------------------------------------------------------- Bazarr
+print("Bazarr")
+BH = {"X-API-KEY": K["bazarr"]}
+cfg = open(f"{APPDATA}/arr/bazarr/config/config.yaml").read()
+def bz(section, key):
+    m = re.search(rf"^{section}:\n(?:  .*\n)*?  {key}: (.*)$", cfg, re.M)
+    return m.group(1).strip().strip("'") if m else ""
+if bz("general", "use_sonarr") == "true" and bz("sonarr", "apikey") and bz("general", "use_radarr") == "true" and bz("radarr", "apikey"):
+    same("Sonarr + Radarr")
+else:
+    call("POST", f"{BAZARR}/api/system/settings", BH, {
+        "settings-general-use_sonarr": "true", "settings-sonarr-ip": "sonarr", "settings-sonarr-port": "8989",
+        "settings-sonarr-apikey": K["sonarr"], "settings-sonarr-base_url": "/", "settings-sonarr-ssl": "false",
+        "settings-general-use_radarr": "true", "settings-radarr-ip": "radarr", "settings-radarr-port": "7878",
+        "settings-radarr-apikey": K["radarr"], "settings-radarr-base_url": "/", "settings-radarr-ssl": "false",
+    }, form=True); ok("Sonarr + Radarr")
+
+# ---------------------------------------------------------------- Seerr
+print("Seerr")
+SH = {"X-Api-Key": K["seerr"]}
+S = f"{SEERR}/api/v1"
+jfs = call("GET", f"{S}/settings/jellyfin", SH)
+if not any(l.get("enabled") for l in jfs.get("libraries", [])):
+    libs = call("GET", f"{S}/settings/jellyfin/library?sync=true", SH)
+    ids = ",".join(l["id"] for l in libs)
+    call("GET", f"{S}/settings/jellyfin/library?enable={urllib.parse.quote(ids)}", SH); ok("Jellyfin libraries enabled")
+else:
+    same("Jellyfin libraries")
+
+def seerr_server(kind, port, key, root, extra):
+    if call("GET", f"{S}/settings/{kind}", SH):
+        same(f"{kind} server"); return
+    conn = {"hostname": kind, "port": port, "apiKey": key, "useSsl": False, "baseUrl": ""}
+    t = call("POST", f"{S}/settings/{kind}/test", SH, conn)
+    prof = next((p for p in t["profiles"] if p["name"] in ("HD-1080p", "HD - 720p/1080p")), t["profiles"][0])
+    body = dict(conn, name=kind.capitalize(), activeProfileId=prof["id"], activeProfileName=prof["name"],
+                activeDirectory=root, is4k=False, isDefault=True, externalUrl=f"https://{kind}.{DOMAIN}",
+                syncEnabled=False, preventSearch=False, tags=[], **extra)
+    call("POST", f"{S}/settings/{kind}", SH, body); ok(f"{kind} server (profile {prof['name']}, {root})")
+
+seerr_server("radarr", 7878, K["radarr"], "/data/movies", {"minimumAvailability": "released"})
+seerr_server("sonarr", 8989, K["sonarr"], "/data/shows",
+             {"seriesType": "standard", "animeSeriesType": "anime", "enableSeasonFolders": True,
+              "activeAnimeDirectory": "/data/shows", "animeTags": []})
+main = call("GET", f"{S}/settings/main", SH)
+if main.get("applicationUrl") == f"https://requests.{DOMAIN}":
+    same("application URL")
+else:
+    call("POST", f"{S}/settings/main", SH, {"applicationUrl": f"https://requests.{DOMAIN}"}); ok("application URL")
+if call("GET", f"{S}/settings/public", {}).get("initialized"):
+    same("setup finished")
+else:
+    call("POST", f"{S}/settings/initialize", SH, {}); ok("setup finished")
+
+print("Done. By hand: Usenet provider (SABnzbd), indexers (Prowlarr), subtitle providers (Bazarr).")
