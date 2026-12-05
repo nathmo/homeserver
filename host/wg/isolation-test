@@ -10,7 +10,7 @@ S=${1:?stack}; C=wg-$S
 LAN=$(grep ^LAN_IP= stacks/$S/.env | cut -d= -f2)
 PW=$(grep ^WG_ADMIN_PASSWORD= stacks/$S/.env | cut -d= -f2)
 envof() { docker inspect $C -f '{{range .Config.Env}}{{println .}}{{end}}' | grep "^$1=" | cut -d= -f2-; }
-UIPORT=$(envof PORT); WGPORT=$(envof INIT_PORT); GW=$(envof WG_GW); FWD=$(envof FORWARDS)
+UIPORT=$(envof PORT); WGPORT=$(envof INIT_PORT); GW=$(envof WG_GW); FWD=$(envof FORWARDS); DNS_IP=$(envof DNS_IP)
 API=http://$LAN:$UIPORT/api; A=(-fsS -u "admin:$PW")
 fail=0
 # peer() runs in $(...), a subshell: it can't append to an array here, so it also
@@ -46,6 +46,14 @@ echo "   peer a=$IPA peer b=$IPB"
 for f in $FWD; do p=${f%%>*}
   expect must-open "app via $GW:$p" sh -c "nc -z -w4 $GW $p || curl -s -m4 -o /dev/null http://$GW:$p/"
 done
+if [[ -n $DNS_IP ]]; then
+  expect must-open  "DNS: jellyfin.friends.aperture.blue via $GW" sh -c "nslookup jellyfin.friends.aperture.blue $GW | grep -q 10.81.0.1"
+  expect must-open  "DNS: public name (example.com) via $GW"     sh -c "nslookup example.com $GW | grep -q 'Address.*[0-9]\.[0-9]' "
+  expect must-block "DNS: household name vault.home. via $GW"    sh -c "nslookup vault.home.aperture.blue $GW | grep -q 192.168"
+  expect must-block "DNS: Docker names (jellyfin) via $GW"       sh -c "nslookup jellyfin $GW | grep -q 172."
+  expect must-block "resolver: other port $DNS_IP:8080"          nc -z -w4 $DNS_IP 8080
+  expect must-block "public DNS 1.1.1.1 directly"                nslookup -timeout=3 example.com 1.1.1.1
+fi
 expect must-block "nautilus SSH 192.168.3.10:22"      nc -z -w4 192.168.3.10 22
 expect must-block "Portainer 192.168.3.10:9443"       nc -z -w4 192.168.3.10 9443
 expect must-block "Home Assistant 192.168.3.10:8123"  nc -z -w4 192.168.3.10 8123
