@@ -86,7 +86,7 @@ services:
     user: 1000:1000
     read_only: true
     cap_drop: [ALL]
-    tmpfs: [/data, /config]
+    tmpfs: ["/data:uid=1000,gid=1000", "/config:uid=1000,gid=1000"]
     volumes:
       - /srv/homelab/stacks/minecraft/friends/Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/homelab/stacks/minecraft/friends/index.html:/srv/index.html:ro

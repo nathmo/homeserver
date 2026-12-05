@@ -54,6 +54,12 @@ if [[ -n $DNS_IP ]]; then
   expect must-block "resolver: other port $DNS_IP:8080"          nc -z -w4 $DNS_IP 8080
   expect must-block "public DNS 1.1.1.1 directly"                nslookup -timeout=3 example.com 1.1.1.1
 fi
+if [[ -f stacks/$S/friends/Caddyfile ]]; then
+  expect must-open "start page http://friends.aperture.blue" sh -c "curl -s -m4 --resolve friends.aperture.blue:80:$GW http://friends.aperture.blue/ | grep -q '<h1>'"
+  for h in $(sed -n 's|^http://\([^ ]*\) {|\1|p' stacks/$S/friends/Caddyfile); do
+    expect must-open "$h (via start-page proxy)" sh -c "curl -s -m6 -o /dev/null -w '%{http_code}' --resolve $h:80:$GW http://$h/ | grep -qv -e 000 -e 502"
+  done
+fi
 expect must-block "nautilus SSH 192.168.3.10:22"      nc -z -w4 192.168.3.10 22
 expect must-block "Portainer 192.168.3.10:9443"       nc -z -w4 192.168.3.10 9443
 expect must-block "Home Assistant 192.168.3.10:8123"  nc -z -w4 192.168.3.10 8123
