@@ -65,7 +65,7 @@ sudo systemctl restart docker
 sudo usermod -aG docker $USER               # log out and back in
 
 # check: a container sees the GPU
-docker run --rm --gpus all ubuntu:24.04 nvidia-smi
+docker run --rm --device nvidia.com/gpu=all ubuntu:24.04 nvidia-smi
 ```
 
 ## 3. The data pool `tank` (10 TB HDD)
@@ -177,7 +177,7 @@ git clone git@github.com:nathmo/homeserver.git /srv/homelab
 
 ## Check before moving on
 
-- [ ] `docker run --rm --gpus all ubuntu:24.04 nvidia-smi` shows the GPU
+- [ ] `docker run --rm --device nvidia.com/gpu=all ubuntu:24.04 nvidia-smi` shows the GPU
 - [ ] `zpool status tank` is ONLINE, no errors
 - [ ] after `sudo reboot`: `zfs get keystatus,mounted tank` → available / yes
 - [ ] `zfs list -t snapshot` shows fresh snapshots
