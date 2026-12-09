@@ -7,6 +7,7 @@
     - Seerr:          { href: https://requests.home.aperture.blue, icon: jellyseerr.svg, description: "requests.home.aperture.blue", server: local, container: seerr }
     - Prowlarr:       { href: https://prowlarr.home.aperture.blue, icon: prowlarr.svg, description: "prowlarr.home.aperture.blue", server: local, container: prowlarr }
     - SABnzbd:        { href: https://sabnzbd.home.aperture.blue, icon: sabnzbd.svg, description: "sabnzbd.home.aperture.blue", server: local, container: sabnzbd }
+    - Transmission:   { href: https://transmission.home.aperture.blue, icon: transmission.svg, description: "transmission.home.aperture.blue", server: local, container: transmission }
     - Sonarr:         { href: https://sonarr.home.aperture.blue, icon: sonarr.svg, description: "sonarr.home.aperture.blue", server: local, container: sonarr }
     - Radarr:         { href: https://radarr.home.aperture.blue, icon: radarr.svg, description: "radarr.home.aperture.blue", server: local, container: radarr }
     - Bazarr:         { href: https://bazarr.home.aperture.blue, icon: bazarr.svg, description: "bazarr.home.aperture.blue", server: local, container: bazarr }

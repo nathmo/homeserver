@@ -1,7 +1,12 @@
-# Jellyfin + Seerr (requests). Shared with friends through wg-jellyfin, so this
+# Media: Jellyfin + Seerr (requests), the download automation (Sonarr, Radarr,
+# Prowlarr, Bazarr) and both download clients: SABnzbd (Usenet) and
+# Transmission (torrents). Shared with friends through wg-jellyfin, so this
 # stack sits on its own proxy network, apart from household apps.
+# Every downloader and *arr sees tank/media as /data: imports are instant
+# moves (Usenet) or hardlinks (torrents keep seeding without using space twice).
 name: jellyfin
 networks:
+  proxy: { external: true }            # household-only apps (download apps' web UIs)
   proxy-jellyfin: { external: true }
   share:   # internal: only the gateway and the app front(s); no route anywhere
     internal: true
@@ -10,6 +15,12 @@ networks:
     ipam: { config: [{ subnet: 172.31.81.0/24 }] }
   dns:     # CoreDNS's way out: host/bin/wg-host-guard allows DNS to 1.1.1.1/9.9.9.9 only
     ipam: { config: [{ subnet: 172.31.97.0/24 }] }
+x-arr: &arr
+  restart: unless-stopped
+  environment: &arr-env
+    PUID: 1000
+    PGID: 1000
+    TZ: ${TZ}
 services:
   jellyfin:
     image: jellyfin/jellyfin:12.4
@@ -52,6 +63,149 @@ services:
       traefik.docker.network: proxy-jellyfin
       traefik.http.routers.seerr.rule: Host(`requests.${DOMAIN}`)
       traefik.http.services.seerr.loadbalancer.server.port: "5055"
+
+  # ---------------------------------------------------------------- downloads
+  # Seerr -> Radarr (films) / Sonarr (series) -> Prowlarr's indexers -> SABnzbd
+  # or Transmission -> import into /data/movies, /data/shows -> Jellyfin.
+  # The friend managing downloads reaches these through wg-jellyfin (share IPs).
+  prowlarr:
+    <<: *arr
+    image: lscr.io/linuxserver/prowlarr:3.1.0
+    container_name: prowlarr
+    networks:
+      proxy: {}
+      share: { ipv4_address: 172.30.81.22 }
+    volumes: [/srv/appdata/jellyfin/prowlarr:/config]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.prowlarr.rule: Host(`prowlarr.${DOMAIN}`)
+      traefik.http.services.prowlarr.loadbalancer.server.port: "9696"
+  sonarr:
+    <<: *arr
+    image: lscr.io/linuxserver/sonarr:4.0.20
+    container_name: sonarr
+    networks:
+      proxy: {}
+      proxy-jellyfin: {}
+      share: { ipv4_address: 172.30.81.20 }
+    volumes: [/srv/appdata/jellyfin/sonarr:/config, /mnt/data/media:/data]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.sonarr.rule: Host(`sonarr.${DOMAIN}`)
+      traefik.http.services.sonarr.loadbalancer.server.port: "8989"
+  radarr:
+    <<: *arr
+    image: lscr.io/linuxserver/radarr:7.0.3
+    container_name: radarr
+    networks:
+      proxy: {}
+      proxy-jellyfin: {}
+      share: { ipv4_address: 172.30.81.21 }
+    volumes: [/srv/appdata/jellyfin/radarr:/config, /mnt/data/media:/data]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.radarr.rule: Host(`radarr.${DOMAIN}`)
+      traefik.http.services.radarr.loadbalancer.server.port: "7878"
+  bazarr:
+    <<: *arr
+    image: lscr.io/linuxserver/bazarr:1.6.2
+    container_name: bazarr
+    networks:
+      proxy: {}
+      share: { ipv4_address: 172.30.81.24 }
+    volumes: [/srv/appdata/jellyfin/bazarr:/config, /mnt/data/media:/data]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.bazarr.rule: Host(`bazarr.${DOMAIN}`)
+      traefik.http.services.bazarr.loadbalancer.server.port: "6767"
+
+  sabnzbd:
+    # Usenet: downloads over TLS from your provider's servers (no peers, no upload).
+    # Unpacks on the scratch NVMe, finished files land in /data/downloads.
+    <<: *arr
+    image: lscr.io/linuxserver/sabnzbd:5.1.3
+    container_name: sabnzbd
+    networks:
+      proxy: {}
+      share: { ipv4_address: 172.30.81.23 }
+    volumes:
+      - /srv/appdata/jellyfin/sabnzbd:/config
+      - /mnt/data/media:/data
+      - /mnt/scratch/sabnzbd:/incomplete
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.sabnzbd.rule: Host(`sabnzbd.${DOMAIN}`)
+      traefik.http.services.sabnzbd.loadbalancer.server.port: "8080"
+
+  transmission:
+    # Torrents: downloads from (and uploads to) other peers. Household-only web UI.
+    # Partial files on the scratch NVMe, finished in /data/torrents/<movies|tv>,
+    # where they keep seeding; Radarr/Sonarr hardlink them into the library.
+    # Login ARR_USERNAME / ARR_PASSWORD. bin/setup-media sets folders and seed limits.
+    <<: *arr
+    image: lscr.io/linuxserver/transmission:4.1.4
+    container_name: transmission
+    environment:
+      <<: *arr-env
+      USER: ${ARR_USERNAME}
+      PASS: ${ARR_PASSWORD}
+      PEERPORT: 51413                  # VPN mode: remove (Gluetun sets the forwarded port)
+    volumes:
+      - /srv/appdata/jellyfin/transmission:/config
+      - /mnt/data/media:/data
+      - /mnt/scratch/transmission:/incomplete
+    # --- Direct mode (now): peers see the home IP. To go through ProtonVPN
+    # (README "Torrents through ProtonVPN"), networks/ports/labels below become:
+    #     network_mode: service:gluetun
+    #     depends_on: [gluetun]
+    networks: [proxy]
+    ports:                             # peer port; forwarding it on the router is optional
+      - "${LAN_IP}:51413:51413/tcp"
+      - "${LAN_IP}:51413:51413/udp"
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.transmission.rule: Host(`transmission.${DOMAIN}`)
+      traefik.http.services.transmission.loadbalancer.server.port: "9091"
+
+  gluetun:
+    # ProtonVPN tunnel for Transmission. Off (its profile "vpn" is never
+    # enabled) until switched on: README "Torrents through ProtonVPN". Then
+    # Transmission lives in this container's network and has no other way out:
+    # if the tunnel drops, torrents stop instead of leaking the home IP.
+    profiles: [vpn]
+    image: qmcgaw/gluetun:v3.41.3
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun:/dev/net/tun]
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${PROTON_WG_PRIVATE_KEY}
+      SERVER_COUNTRIES: ${PROTON_COUNTRIES:-Switzerland}
+      VPN_PORT_FORWARDING: "on"        # Proton gives one incoming port (P2P servers only)
+      PORT_FORWARD_ONLY: "on"
+      # hand the forwarded port to Transmission (same network namespace)
+      VPN_PORT_FORWARDING_UP_COMMAND: /bin/sh /gluetun-hooks/transmission-port {{PORTS}}
+      RPC_AUTH: ${ARR_USERNAME}:${ARR_PASSWORD}
+      FIREWALL_OUTBOUND_SUBNETS: 172.16.0.0/12    # replies to Traefik / Sonarr / Radarr
+      TZ: ${TZ}
+    volumes:
+      - /srv/appdata/jellyfin/gluetun:/gluetun
+      - /srv/homelab/stacks/jellyfin/transmission-port:/gluetun-hooks/transmission-port:ro
+    networks:
+      proxy: { aliases: [transmission] }          # Sonarr/Radarr keep using http://transmission:9091
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.transmission.rule: Host(`transmission.${DOMAIN}`)
+      traefik.http.services.transmission.loadbalancer.server.port: "9091"
 
   friends-web:
     # HTTPS entry for this gateway's clients: same names as at home + start page
@@ -109,6 +263,7 @@ services:
   wg-jellyfin:
     # Friends & grandparents: Jellyfin http://10.81.0.1, requests :5055.
     # Download manager (friend): Sonarr :8989, Radarr :7878, Prowlarr :9696, SABnzbd :8080, Bazarr :6767
+    # (Transmission stays household-only: the friend sees its queue in Sonarr/Radarr)
     # Web UI: https://vpn-jellyfin.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
     image: ghcr.io/wg-easy/wg-easy:15.5.0
     container_name: wg-jellyfin

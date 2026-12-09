@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run by Gluetun (VPN_PORT_FORWARDING_UP_COMMAND) when ProtonVPN hands out an
+# incoming port: tells Transmission (same network namespace) to listen on it.
+# Usage: transmission-port <port>     needs RPC_AUTH=user:password in the env
+url="http://${RPC_AUTH}@127.0.0.1:9091/transmission/rpc"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  # Transmission answers 409 with a session id that the real call must carry
+  sid=$(wget -S -O /dev/null "$url" 2>&1 | sed -n 's/.*X-Transmission-Session-Id: *//p' | tr -d '\r' | head -1)
+  if [ -n "$sid" ] && wget -q -O - --header "X-Transmission-Session-Id: $sid" \
+       --post-data "{\"method\":\"session-set\",\"arguments\":{\"peer-port\":$1}}" "$url" | grep -q success; then
+    echo "transmission peer port -> $1"; exit 0
+  fi
+  sleep 10   # Transmission may still be starting
+done
+echo "could not set transmission peer port to $1" >&2; exit 1

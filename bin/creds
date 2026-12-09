@@ -20,8 +20,8 @@ row() { # name url user password
   printf '%-16s %-42s %-10s %s\n' "$1" "$2" "$3" "$4"
 }
 printf '%-16s %-42s %-10s %s\n' SERVICE ADDRESS USER PASSWORD
-AU=$(val arr ARR_USERNAME); AP=$(val arr ARR_PASSWORD)
-for a in sonarr radarr prowlarr sabnzbd bazarr; do row "${a^} (arr)" "https://$a.$D" "$AU" "$AP"; done
+AU=$(val jellyfin ARR_USERNAME); AP=$(val jellyfin ARR_PASSWORD)
+for a in sonarr radarr prowlarr sabnzbd transmission bazarr; do row "${a^} (arr)" "https://$a.$D" "$AU" "$AP"; done
 for s in jellyfin immich minecraft; do row "VPN $s" "https://vpn-$s.$D" admin "$(val $s WG_ADMIN_PASSWORD)"; done
 row "Minecraft files" "https://mc-files.$D"        admin  "$(val minecraft MC_FILES_PASSWORD)"
 row "ArchiveBox"      "https://archive.$D"         admin  "$(val archive ARCHIVEBOX_ADMIN_PASSWORD)"

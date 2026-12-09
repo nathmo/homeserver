@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Usage: bin/arr-auth
-# Puts one login (ARR_USERNAME / ARR_PASSWORD from stacks/arr/.env) on
+# Puts one login (ARR_USERNAME / ARR_PASSWORD from stacks/jellyfin/.env) on
 # Sonarr, Radarr, Prowlarr, SABnzbd and Bazarr, required for EVERY address
 # (they are reachable from the Jellyfin VPN, which arrives from a private IP).
+# Transmission gets the same login from the compose file (USER / PASS).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-U=$(grep ^ARR_USERNAME= stacks/arr/.env | cut -d= -f2); PW=$(grep ^ARR_PASSWORD= stacks/arr/.env | cut -d= -f2)
+U=$(grep ^ARR_USERNAME= stacks/jellyfin/.env | cut -d= -f2); PW=$(grep ^ARR_PASSWORD= stacks/jellyfin/.env | cut -d= -f2)
 ip() { docker inspect "$1" -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | awk '{print $1}'; }
-key() { sudo grep -oP '(?<=<ApiKey>)[^<]+' "/srv/appdata/arr/$1/config.xml"; }
+key() { sudo grep -oP '(?<=<ApiKey>)[^<]+' "/srv/appdata/jellyfin/$1/config.xml"; }
 
 for app in sonarr:8989:v3 radarr:7878:v3 prowlarr:9696:v1; do
   IFS=: read -r n port v <<<"$app"; base="http://$(ip $n):$port/api/$v/config/host"; k=$(key $n)
@@ -18,14 +19,14 @@ for app in sonarr:8989:v3 radarr:7878:v3 prowlarr:9696:v1; do
   echo "$n: login set"
 done
 
-sk=$(sudo grep -oP '^api_key = \K.*' /srv/appdata/arr/sabnzbd/sabnzbd.ini)
+sk=$(sudo grep -oP '^api_key = \K.*' /srv/appdata/jellyfin/sabnzbd/sabnzbd.ini)
 for kv in "username=$U" "password=$PW"; do
   curl -fsS -G "http://$(ip sabnzbd):8080/api" --data-urlencode "apikey=$sk" --data-urlencode mode=set_config \
     --data-urlencode section=misc --data-urlencode "keyword=${kv%%=*}" --data-urlencode "value=${kv#*=}" >/dev/null
 done
 echo "sabnzbd: login set"
 
-B=/srv/appdata/arr/bazarr/config/config.yaml
+B=/srv/appdata/jellyfin/bazarr/config/config.yaml
 docker stop bazarr >/dev/null
 sudo python3 - "$B" "$U" "$(printf %s "$PW" | md5sum | cut -d' ' -f1)" <<'PY'
 import sys, yaml

@@ -1,5 +1,28 @@
 # Jellyfin, downloads and Seerr: first setup
 
+This one stack holds the whole media chain: Jellyfin (watch), Seerr
+(request), Sonarr/Radarr (find and import), Prowlarr (indexers), Bazarr
+(subtitles) and two download clients, SABnzbd (Usenet) and Transmission
+(torrents).
+
+## Usenet or torrents: what's the difference
+
+|  | Usenet (SABnzbd) | Torrents (Transmission) |
+| --- | --- | --- |
+| Where files come from | your provider's servers, over TLS | other people's computers (peers) |
+| What you need | a **provider** (paid, ~3–10 €/month: the servers) + an **indexer** (NZB search site, often ~10 €/year) | nothing paid: public trackers, added in Prowlarr |
+| Who sees you | only the provider | every peer sees your IP (hence the VPN, below) |
+| You upload? | never | yes, while seeding (that is how torrents work) |
+| Speed | your full line, steady | depends on how many peers have it |
+| Old / obscure stuff | depends on provider retention (years) | depends on someone still seeding |
+| Files land in | `/data/downloads/movies` or `/tv`, then moved | `/data/torrents/movies` or `/tv`, then hardlinked (keeps seeding, no double space) |
+
+Sonarr/Radarr search both kinds of indexers in Prowlarr. When the same
+release exists on both, their default **delay profile** (Settings →
+Profiles) prefers Usenet; change *Preferred protocol* there if you want
+torrents first. In the queue (Activity) the column *Protocol* shows which
+one fetched each item.
+
 **Shortcut:** after the Jellyfin wizard (step 1, first part: your admin
 account) and Seerr's Jellyfin sign-in (step 3, items 1–3), run
 
@@ -8,7 +31,8 @@ bin/setup-media
 ```
 
 It wires everything else together with the API keys it reads from the apps'
-own config files (libraries, NVENC, root folders, SABnzbd in Radarr/Sonarr,
+own config files (libraries, NVENC, root folders, SABnzbd and Transmission
+in Radarr/Sonarr, Transmission folders and seed limits,
 Jellyfin refresh, Prowlarr → Radarr/Sonarr, Bazarr → Sonarr/Radarr, Seerr →
 Radarr/Sonarr, finishes Seerr's wizard). Safe to re-run: it only adds what
 is missing. Left for you: the Usenet provider in SABnzbd, indexers in
@@ -16,7 +40,7 @@ Prowlarr (they sync to Radarr/Sonarr by themselves), subtitle providers in
 Bazarr, and users. The manual steps below are what it does, for reference.
 
 
-Do it in this order: Jellyfin → the download apps (arr stack) → Seerr.
+Do it in this order: Jellyfin → the download apps → Seerr.
 Seerr needs Jellyfin libraries and the Radarr/Sonarr root folders to exist,
 otherwise its **Continue** button stays disabled.
 
@@ -27,11 +51,16 @@ The folders already exist (`sudo bin/prepare-dirs` creates them):
 | `/mnt/data/media/movies` | `/media/movies` | `/data/movies` |
 | `/mnt/data/media/shows` | `/media/shows` | `/data/shows` |
 | `/mnt/data/media/downloads` | — | `/data/downloads` (SABnzbd, finished) |
+| `/mnt/data/media/torrents` | — | `/data/torrents` (Transmission, finished + seeding) |
 | `/mnt/scratch/sabnzbd` | — | `/incomplete` (SABnzbd, unpacking) |
+| `/mnt/scratch/transmission` | — | `/incomplete` (Transmission, partial files) |
+
+App settings live in `/srv/appdata/jellyfin/<app>`.
 
 Apps talk to each other by container name over Docker networks: use
 `http://jellyfin:8096`, `sonarr:8989`, `radarr:7878`, `sabnzbd:8080`,
-`prowlarr:9696` inside the apps, never the `https://….home.aperture.blue` names.
+`transmission:9091`, `prowlarr:9696` inside the apps, never the
+`https://….home.aperture.blue` names.
 
 ## 1. Jellyfin — https://jellyfin.home.aperture.blue
 
@@ -63,8 +92,9 @@ Then in **Dashboard**:
 
 ## 2. Download apps
 
-Each has a login already (`ARR_USERNAME` / `ARR_PASSWORD` in the arr stack's
-variables in Portainer, set by `bin/arr-auth`).
+Each has a login already (`ARR_USERNAME` / `ARR_PASSWORD` in this stack's
+variables in Portainer, set by `bin/arr-auth`; Transmission takes it from
+the compose file). `bin/creds arr` prints it.
 
 **SABnzbd** — https://sabnzbd.home.aperture.blue
 
@@ -75,9 +105,22 @@ variables in Portainer, set by `bin/arr-auth`).
 3. Config → Categories: make sure `movies` and `tv` exist (defaults do).
 4. Config → General: copy the **API key** (for Sonarr and Radarr).
 
+**Transmission** — https://transmission.home.aperture.blue
+
+Nothing to set by hand: `bin/setup-media` points finished downloads to
+`/data/torrents`, partial files to `/incomplete`, and stops seeding at ratio
+1.0 or after 30 min idle (`SEED_RATIO` / `SEED_IDLE_MIN` in the script).
+Radarr/Sonarr add torrents with a category (`movies` / `tv`, a subfolder)
+and remove them once imported and done seeding. The peer port is 51413:
+forwarding it (TCP+UDP) on the router to 192.168.3.10 is optional, it only
+brings more peers. Not reachable through the friends' VPN (they see the
+torrent queue in Sonarr/Radarr).
+
 **Prowlarr** — https://prowlarr.home.aperture.blue
 
-1. Indexers → *Add Indexer* → your Usenet indexer(s), with their API key.
+1. Indexers → *Add Indexer* → your Usenet indexer(s), with their API key,
+   and/or torrent indexers (filter *Protocol: torrent*; public ones need no
+   account). Prowlarr pushes each one to Radarr/Sonarr with its protocol.
 2. Settings → Apps → `+` **Radarr**: Prowlarr server `http://prowlarr:9696`,
    Radarr server `http://radarr:7878`, API key from Radarr (Settings →
    General). Same with **Sonarr** (`http://sonarr:8989`). *Test*, *Save*.
@@ -89,6 +132,8 @@ variables in Portainer, set by `bin/arr-auth`).
    Tick *Rename Movies*.
 2. Settings → Download Clients → `+` **SABnzbd**: host `sabnzbd`, port
    `8080`, API key from SABnzbd, category `movies`. *Test*, *Save*.
+   `+` **Transmission**: host `transmission`, port `9091`, URL base
+   `/transmission/`, `ARR_USERNAME` / `ARR_PASSWORD`, category `movies`.
 3. Settings → Profiles: keep `HD-1080p` (or pick what you want as default).
 4. Settings → Connect → `+` **Emby / Jellyfin**: host `jellyfin`, port
    `8096`, API key from Jellyfin, *Update library* on. (New films appear
@@ -96,7 +141,7 @@ variables in Portainer, set by `bin/arr-auth`).
 
 **Sonarr** — https://sonarr.home.aperture.blue
 
-Same as Radarr with root folder `/data/shows`, SABnzbd category `tv`,
+Same as Radarr with root folder `/data/shows`, category `tv` (SABnzbd and Transmission),
 *Rename Episodes* on, and the Jellyfin connection.
 
 **Bazarr** — https://bazarr.home.aperture.blue (subtitles, optional)
@@ -139,3 +184,31 @@ Same as Radarr with root folder `/data/shows`, SABnzbd category `tv`,
 With the VPN on they use the same addresses as you (`https://jellyfin.home.aperture.blue`,
 `https://requests.home.aperture.blue`, ...), or the start page
 `http://dash.aperture.blue`. Details in `docs/02-vpn-gateways.md`.
+
+## Torrents through ProtonVPN
+
+Today Transmission talks to peers directly: they see the home IP. The
+`gluetun` service is already in `compose.yaml` (profile `vpn`, so it never
+starts) and set up for ProtonVPN with port forwarding. To switch:
+
+1. Proton account → **Downloads → WireGuard configuration**: platform
+   Router, **NAT-PMP (port forwarding) on**, a **P2P** server (double-arrow
+   icon), *Create*. Copy only the `PrivateKey = …` value.
+2. On nautilus: `bin/set-secret jellyfin PROTON_WG_PRIVATE_KEY` (paste it).
+   Optional: `PROTON_COUNTRIES` (default Switzerland) in Portainer.
+3. In `compose.yaml`, under `transmission`: delete `PEERPORT`, and replace
+   its `networks`, `ports` and `labels` with
+   ```yaml
+       network_mode: service:gluetun
+       depends_on: [gluetun]
+   ```
+   Under `gluetun`: delete the `profiles: [vpn]` line. Commit, push.
+4. On nautilus: `git pull --ff-only && bin/portainer-deploy jellyfin`.
+5. Check: `docker logs gluetun` shows `port forwarded is NNNNN` then
+   `transmission peer port -> NNNNN` (`transmission-port` sets it);
+   `docker exec transmission wget -qO- https://ipinfo.io/ip` prints a Proton
+   IP, not the home one. Sonarr/Radarr need no change (Gluetun answers to
+   the name `transmission`). Remove the router's 51413 forward if you made one.
+
+If the tunnel drops, Transmission has no network at all (nothing leaks); it
+resumes when Gluetun reconnects.

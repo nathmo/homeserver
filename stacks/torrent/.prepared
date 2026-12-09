@@ -1,1 +1,0 @@
-Needs a VPN account that allows P2P (e.g. Proton, Mullvad, AirVPN): bin/set-secret torrent VPN_PROVIDER VPN_WG_PRIVATE_KEY VPN_WG_ADDRESSES

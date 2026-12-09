@@ -15,7 +15,7 @@ committed `.env.example`, and the real `.env` is ignored by git.
 | `bin/creds [filter]` | print generated logins (address, user, password) |
 | `bin/set-secret <stack> KEY` | store a secret you type (hidden), pushes it to Portainer |
 | `bin/portainer-deploy <stack>` | create / redeploy a stack in Portainer |
-| `bin/setup-media` | wire Jellyfin, Radarr, Sonarr, Prowlarr, Bazarr, Seerr together |
+| `bin/setup-media` | wire Jellyfin, Radarr, Sonarr, Prowlarr, Bazarr, Seerr, SABnzbd, Transmission together |
 | `git pull --ff-only` | take the latest repo (nothing pulls automatically) |
 | `host/wg/isolation-test <stack>` | prove a friend VPN only reaches its apps |
 
