@@ -190,13 +190,20 @@ def arr(name, base, key, root, cat_field, cat, rename_key):
         s.update(name=label, enable=True, removeCompletedDownloads=True, removeFailedDownloads=True)
         field_set(s["fields"], dict(fields, useSsl=False, **{cat_field: cat}))
         call("POST", f"{api}/downloadclient", H, s); ok(f"download client {label} (category {cat})")
-    if any(n["implementation"] == "MediaBrowser" for n in call("GET", f"{api}/notification", H)):
+    # Radarr/Sonarr see the library as /data/..., Jellyfin as /media/...: without
+    # the mapping Jellyfin ignores the "this folder changed" call.
+    jf_fields = {"host": "jellyfin", "port": 8096, "apiKey": K["jellyfin"], "useSsl": False,
+                 "notify": False, "updateLibrary": True, "mapFrom": "/data/", "mapTo": "/media/"}
+    n = next((x for x in call("GET", f"{api}/notification", H) if x["implementation"] == "MediaBrowser"), None)
+    if n and all(f.get("value") == jf_fields[f["name"]] for f in n["fields"] if f["name"] in ("mapFrom", "mapTo", "updateLibrary")):
         same("Jellyfin library refresh")
+    elif n:
+        field_set(n["fields"], {k: jf_fields[k] for k in ("mapFrom", "mapTo", "updateLibrary")})
+        call("PUT", f"{api}/notification/{n['id']}", H, n); ok("Jellyfin library refresh: path mapping /data/ -> /media/")
     else:
         s = next(x for x in call("GET", f"{api}/notification/schema", H) if x["implementation"] == "MediaBrowser")
         s.update(name="Jellyfin", onDownload=True, onUpgrade=True, onRename=True)
-        field_set(s["fields"], {"host": "jellyfin", "port": 8096, "apiKey": K["jellyfin"], "useSsl": False,
-                                "notify": False, "updateLibrary": True})
+        field_set(s["fields"], jf_fields)
         call("POST", f"{api}/notification", H, s); ok("Jellyfin library refresh")
     naming = call("GET", f"{api}/config/naming", H)
     if naming.get(rename_key):
