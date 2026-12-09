@@ -143,7 +143,7 @@ services:
       traefik.http.services.sabnzbd.loadbalancer.server.port: "8080"
 
   transmission:
-    # Torrents: downloads from (and uploads to) other peers. Household-only web UI.
+    # Torrents: downloads from (and uploads to) other peers.
     # Partial files on the scratch NVMe, finished in /data/torrents/<movies|tv>,
     # where they keep seeding; Radarr/Sonarr hardlink them into the library.
     # Login ARR_USERNAME / ARR_PASSWORD. bin/setup-media sets folders and seed limits.
@@ -163,7 +163,9 @@ services:
     # (README "Torrents through ProtonVPN"), networks/ports/labels below become:
     #     network_mode: service:gluetun
     #     depends_on: [gluetun]
-    networks: [proxy]
+    networks:
+      proxy: {}
+      share: { ipv4_address: 172.30.81.25 }
     ports:                             # peer port; forwarding it on the router is optional
       - "${LAN_IP}:51413:51413/tcp"
       - "${LAN_IP}:51413:51413/udp"
@@ -201,6 +203,7 @@ services:
       - /srv/homelab/stacks/jellyfin/transmission-port:/gluetun-hooks/transmission-port:ro
     networks:
       proxy: { aliases: [transmission] }          # Sonarr/Radarr keep using http://transmission:9091
+      share: { ipv4_address: 172.30.81.25 }       # friends' VPN keeps reaching Transmission
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy
@@ -262,8 +265,7 @@ services:
 
   wg-jellyfin:
     # Friends & grandparents: Jellyfin http://10.81.0.1, requests :5055.
-    # Download manager (friend): Sonarr :8989, Radarr :7878, Prowlarr :9696, SABnzbd :8080, Bazarr :6767
-    # (Transmission stays household-only: the friend sees its queue in Sonarr/Radarr)
+    # Download manager (friend): Sonarr :8989, Radarr :7878, Prowlarr :9696, SABnzbd :8080, Bazarr :6767, Transmission :9091
     # Web UI: https://vpn-jellyfin.home.aperture.blue  (login admin / WG_ADMIN_PASSWORD)
     image: ghcr.io/wg-easy/wg-easy:15.5.0
     container_name: wg-jellyfin
@@ -286,7 +288,7 @@ services:
       WG_GW: 10.81.0.1
       SHARE_CIDR: 172.30.81.0/24
       DNS_IP: 172.30.81.53            # profiles use DNS = WG_GW: same names as at home (jellyfin.home.aperture.blue -> gateway)
-      FORWARDS: "80>172.30.81.5:80 443>172.30.81.5:443 8096>172.30.81.10:8096 5055>172.30.81.11:5055 8989>172.30.81.20:8989 7878>172.30.81.21:7878 9696>172.30.81.22:9696 8080>172.30.81.23:8080 6767>172.30.81.24:6767"
+      FORWARDS: "80>172.30.81.5:80 443>172.30.81.5:443 8096>172.30.81.10:8096 5055>172.30.81.11:5055 8989>172.30.81.20:8989 7878>172.30.81.21:7878 9696>172.30.81.22:9696 8080>172.30.81.23:8080 6767>172.30.81.24:6767 9091>172.30.81.25:9091"
     volumes:
       - /srv/appdata/jellyfin/wg:/etc/wireguard
       - /lib/modules:/lib/modules:ro

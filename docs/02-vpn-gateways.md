@@ -30,7 +30,7 @@ So friends and you use the same links, with HTTPS:
 
 | VPN | Start page | Names |
 | --- | --- | --- |
-| Jellyfin | `https://dash-jellyfin.home.aperture.blue` | `jellyfin.` `requests.` `sonarr.` `radarr.` `prowlarr.` `sabnzbd.` `bazarr.` |
+| Jellyfin | `https://dash-jellyfin.home.aperture.blue` | `jellyfin.` `requests.` `sonarr.` `radarr.` `prowlarr.` `sabnzbd.` `bazarr.` `transmission.` |
 | Immich | `https://dash-immich.home.aperture.blue` | `photos.` |
 | Minecraft | `https://dash-minecraft.home.aperture.blue` | `map.` `mc-files.`, game server `mc.home.aperture.blue` |
 
@@ -50,7 +50,8 @@ The game server name `mc.home.aperture.blue` only works through the
 Minecraft VPN (port 25565 is not published on the LAN): household players
 use a Minecraft VPN profile too. Without DNS (IP only), apps stay reachable
 on their own ports: Jellyfin `10.81.0.1:8096`, Seerr `:5055`, Sonarr `:8989`,
-Radarr `:7878`, Prowlarr `:9696`, SABnzbd `:8080`, Bazarr `:6767`, Immich
+Radarr `:7878`, Prowlarr `:9696`, SABnzbd `:8080`, Bazarr `:6767`,
+Transmission `:9091`, Immich
 `10.82.0.1:2283`, map `10.84.0.1:8123`.
 
 Adding an app to a VPN: its name in `host/wg/Corefile`, in the VPN's

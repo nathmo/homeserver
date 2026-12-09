@@ -113,8 +113,8 @@ Nothing to set by hand: `bin/setup-media` points finished downloads to
 Radarr/Sonarr add torrents with a category (`movies` / `tv`, a subfolder)
 and remove them once imported and done seeding. The peer port is 51413:
 forwarding it (TCP+UDP) on the router to 192.168.3.10 is optional, it only
-brings more peers. Not reachable through the friends' VPN (they see the
-torrent queue in Sonarr/Radarr).
+brings more peers. Friends on the Jellyfin VPN reach it too
+(`https://transmission.home.aperture.blue`, start page link).
 
 **Prowlarr** — https://prowlarr.home.aperture.blue
 

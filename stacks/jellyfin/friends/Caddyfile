@@ -45,6 +45,11 @@ https://bazarr.home.aperture.blue {
 	reverse_proxy 172.30.81.24:6767
 }
 
+https://transmission.home.aperture.blue {
+	import cert
+	reverse_proxy 172.30.81.25:9091
+}
+
 # start page
 https://dash-jellyfin.home.aperture.blue {
 	import cert
