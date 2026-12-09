@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s https://ollama.com/huihui_ai/qwen3-coder-abliterated/tags)"
+    ]
+  }
+}

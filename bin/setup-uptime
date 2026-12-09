@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# Usage: bin/setup-uptime     (on nautilus; safe to re-run, only adds what is missing)
+#
+# Fills Uptime Kuma (https://status.home.aperture.blue) so nothing is clicked by hand:
+#   ntfy alert    topic "uptime" on ntfy.home.aperture.blue (subscribe in the ntfy app)
+#   Docker host   the local socket, for containers without a web page
+#   one group per Homepage section, one monitor per service inside it
+# Web apps are checked the way a browser reaches them (Pi-hole -> Traefik ->
+# certificate -> app), on the app's health address where it has one.
+# Monitors are matched by name: one you change in the UI is left alone; to
+# re-create it from here, delete it in the UI and re-run. Nothing is deleted.
+#
+# Asks for your Uptime Kuma login (in Vaultwarden). Runs inside the uptime-kuma
+# container, which already ships the socket.io client its UI uses.
+set -euo pipefail
+read -rp "Uptime Kuma user: " KUMA_USER
+read -rsp "Password: " KUMA_PASS; echo
+export KUMA_USER KUMA_PASS
+exec docker exec -i -w /app -e KUMA_USER -e KUMA_PASS uptime-kuma node - <<'JS'
+const { io } = require("socket.io-client");
+const D = "home.aperture.blue", LAN_IP = "192.168.3.10";
+
+const web = (name, host, path = "/", extra = {}) => ({ name, type: "http", url: `https://${host}.${D}${path}`, ...extra });
+const ctr = (name, container) => ({ name, type: "docker", docker_container: container });
+const dns = (name, hostname) => ({ name, type: "dns", hostname, dns_resolve_server: LAN_IP, port: 53, dns_resolve_type: "A" });
+
+// Same groups as Homepage (stacks/platform/homepage/services.yaml).
+const GROUPS = {
+  Jellyfin: [
+    web("Jellyfin", "jellyfin", "/health"),
+    web("Seerr", "requests", "/api/v1/status"),
+    web("Prowlarr", "prowlarr", "/ping"),
+    web("Sonarr", "sonarr", "/ping"),
+    web("Radarr", "radarr", "/ping"),
+    web("Bazarr", "bazarr"),
+    web("SABnzbd", "sabnzbd"),
+    web("Transmission", "transmission", "/", { accepted_statuscodes: ["200-299", "401"] }),   // basic auth
+    web("Jellyfin VPN", "vpn-jellyfin"),
+    web("Jellyfin start page", "dash-jellyfin"),
+    ctr("Jellyfin friend DNS", "dns-jellyfin"),
+  ],
+  Immich: [
+    web("Immich", "photos", "/api/server/ping"),
+    ctr("Immich machine learning", "immich_machine_learning"),
+    ctr("Immich database", "immich_postgres"),
+    ctr("Immich Redis", "immich_redis"),
+    web("Immich VPN", "vpn-immich"),
+    web("Immich start page", "dash-immich"),
+    ctr("Immich friend DNS", "dns-immich"),
+  ],
+  Minecraft: [
+    ctr("Minecraft server", "minecraft"),
+    web("Minecraft map", "map"),
+    web("Minecraft files", "mc-files", "/health"),
+    web("Minecraft VPN", "vpn-minecraft"),
+    web("Minecraft start page", "dash-minecraft"),
+    ctr("Minecraft friend DNS", "dns-minecraft"),
+  ],
+  Music: [
+    web("Navidrome", "music", "/ping"),
+    web("Aurral", "aurral"),
+  ],
+  Files: [
+    web("Syncthing", "sync", "/rest/noauth/health"),
+    web("Paperless", "paperless"),
+    ctr("Paperless database", "paperless-db"),
+    ctr("Paperless Redis", "paperless-redis"),
+    ctr("Tika", "tika"),
+    ctr("Gotenberg", "gotenberg"),
+    web("Radicale", "dav"),
+    web("ArchiveBox", "archive", "/health/"),
+    web("Karakeep", "keep", "/api/health"),
+    ctr("Karakeep browser", "karakeep-chrome"),
+    ctr("Meilisearch", "meilisearch"),
+  ],
+  Messages: [
+    web("Element", "chat"),
+    web("Synapse", "matrix", "/_matrix/client/versions"),
+    ctr("Matrix database", "matrix-db"),
+    ctr("WhatsApp bridge", "mautrix-whatsapp"),
+    ctr("Signal bridge", "mautrix-signal"),
+    ctr("Meta bridge", "mautrix-meta"),
+    ctr("Discord bridge", "mautrix-discord"),
+  ],
+  AI: [
+    web("Open WebUI", "ai", "/health"),
+    web("SearXNG", "search", "/healthz"),
+  ],
+  Home: [
+    web("Home Assistant", "ha"),
+    web("ESPHome", "esphome"),
+  ],
+  Personal: [
+    web("Vaultwarden", "vault", "/alive"),
+    web("ntfy", "ntfy", "/v1/health"),
+  ],
+  Admin: [
+    web("Homepage", "home"),
+    web("Portainer", "portainer", "/api/system/status"),
+    web("Pi-hole", "pihole", "/admin/"),
+    dns("Pi-hole DNS (home names)", `whoami.${D}`),
+    dns("Pi-hole DNS (internet)", "example.com"),
+    // whoami answers through Traefik with the wildcard certificate: alert 21/14/7 days before it expires
+    web("Traefik + certificate", "whoami", "/", { expiryNotification: true }),
+    ctr("Docker socket proxy", "socket-proxy"),
+    ctr("Friend certificate dumper", "certs-dumper"),
+  ],
+  Background: [
+    ctr("Ollama", "ollama"),
+    ctr("Whisper", "whisper"),
+    ctr("Piper", "piper"),
+    ctr("openWakeWord", "openwakeword"),
+    ctr("Matter server", "matter-server"),
+    ctr("Diun", "diun"),
+  ],
+};
+
+// Alert after 3 failed checks one minute apart.
+const BASE = {
+  active: true, interval: 60, retryInterval: 60, maxretries: 2, resendInterval: 0, timeout: 48,
+  method: "GET", maxredirects: 10, accepted_statuscodes: ["200-299"], ignoreTls: false, upsideDown: false,
+  expiryNotification: false, domainExpiryNotification: false,
+  conditions: [], kafkaProducerBrokers: [], kafkaProducerSaslOptions: { mechanism: "None" }, rabbitmqNodes: [],
+};
+const NTFY = {
+  name: "ntfy", type: "ntfy", ntfyserverurl: "http://ntfy", ntfytopic: "uptime",
+  ntfyPriority: 4, ntfyAuthenticationMethod: "none", isDefault: true, applyExisting: true,
+};
+const SOCKET = "/var/run/docker.sock";
+
+const s = io("http://localhost:3001", { transports: ["websocket"], reconnection: false });
+const lists = {};
+for (const ev of ["monitorList", "notificationList", "dockerHostList"]) s.on(ev, (d) => (lists[ev] = d));
+const die = (msg) => { console.error(`!! ${msg}`); process.exit(1); };
+s.on("connect_error", (e) => die(`cannot reach Uptime Kuma: ${e.message}`));
+const emit = (ev, ...args) => new Promise((resolve) => {
+  const t = setTimeout(() => die(`${ev}: no answer`), 30000);
+  s.emit(ev, ...args, (r) => { clearTimeout(t); if (!r || r.ok === false) die(`${ev}: ${r?.msg ?? "failed"}`); resolve(r); });
+});
+const ok = (m) => console.log(`  + ${m}`);
+const same = (m) => console.log(`  = ${m}`);
+
+(async () => {
+  const login = await new Promise((resolve) =>
+    s.emit("login", { username: process.env.KUMA_USER, password: process.env.KUMA_PASS, token: "" }, resolve));
+  if (login.tokenRequired) die("this account has 2FA on; this script does not support it");
+  if (!login.ok) die(`login: ${login.msg}`);
+
+  console.log("Uptime Kuma");
+  let nid = (lists.notificationList || []).find((n) => n.name === NTFY.name)?.id;
+  if (nid) same("ntfy alert");
+  else { nid = (await emit("addNotification", NTFY, null)).id; ok(`ntfy alert (topic "${NTFY.ntfytopic}", on every monitor)`); }
+
+  let hid = (lists.dockerHostList || []).find((h) => h.dockerDaemon === SOCKET)?.id;
+  if (hid) same("Docker host");
+  else { hid = (await emit("addDockerHost", { name: "nautilus", dockerType: "socket", dockerDaemon: SOCKET }, null)).id; ok("Docker host"); }
+
+  const byName = new Map(Object.values(lists.monitorList || {}).map((m) => [m.name, m]));
+  for (const [group, monitors] of Object.entries(GROUPS)) {
+    console.log(group);
+    let gid = byName.get(group)?.id;
+    if (!gid) {
+      // the group itself sends no alert: its members already do
+      gid = (await emit("add", { ...BASE, type: "group", name: group, notificationIDList: {} })).monitorID;
+      ok("(group)");
+    }
+    for (const m of monitors) {
+      if (byName.has(m.name)) { same(m.name); continue; }
+      const body = { ...BASE, ...m, parent: gid, notificationIDList: { [nid]: true } };
+      if (m.type === "docker") body.docker_host = hid;
+      await emit("add", body);
+      ok(m.name);
+    }
+  }
+  console.log(`Done. Subscribe to the topic "${NTFY.ntfytopic}" in the ntfy app (server https://ntfy.${D}).`);
+  s.close();
+  process.exit(0);
+})();
+JS

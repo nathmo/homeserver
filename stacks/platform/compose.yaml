@@ -29,8 +29,14 @@ services:
     image: louislam/uptime-kuma:2.5.13
     container_name: uptime-kuma
     restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    # Resolve names through Pi-hole like every LAN device, so a check of
+    # https://<app>.home.aperture.blue covers DNS + Traefik + certificate + app.
+    dns: ["${LAN_IP}"]
     volumes:
       - /srv/appdata/platform/uptime-kuma:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # "is it running" checks for apps without a web page
     networks: [proxy]
     labels:
       traefik.enable: "true"

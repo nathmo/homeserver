@@ -13,9 +13,19 @@ for c in $(docker ps --filter label=homelab.pgdump=true --format '{{.Names}}'); 
   docker exec "$c" pg_dumpall -U "$user" | gzip > "/srv/appdata/$stack/dumps/$c.sql.gz.tmp"
   mv "/srv/appdata/$stack/dumps/$c.sql.gz.tmp" "/srv/appdata/$stack/dumps/$c.sql.gz"
 done
+# Uptime Kuma keeps its monitors and history in an embedded MariaDB.
+# Restore: stop it, empty uptime-kuma/mariadb, start it (fresh database), then
+# zcat uptime-kuma.sql.gz | docker exec -i uptime-kuma mariadb -S /app/data/run/mariadb.sock -u root kuma
+# and restart it.
+if [[ -n $(docker ps -q --filter name='^uptime-kuma$') ]]; then
+  mkdir -p /srv/appdata/platform/dumps
+  docker exec uptime-kuma mariadb-dump -S /app/data/run/mariadb.sock -u root --single-transaction kuma \
+    | gzip > /srv/appdata/platform/dumps/uptime-kuma.sql.gz.tmp
+  mv /srv/appdata/platform/dumps/uptime-kuma.sql.gz.tmp /srv/appdata/platform/dumps/uptime-kuma.sql.gz
+fi
 # Live database folders are skipped: the dumps above replace them.
 rsync -a --delete \
-  --exclude '*/postgres/' --exclude '*/pgdata/' --exclude '*/db-data/' --exclude '*/redis/' \
+  --exclude '*/postgres/' --exclude '*/pgdata/' --exclude '*/db-data/' --exclude '*/redis/' --exclude '*/mariadb/' \
   /srv/appdata/ "$DEST/srv-appdata/"
 rsync -a --delete /srv/homelab/ "$DEST/homelab/"   # includes the ignored .env files
 echo "appdata-backup OK $(date -Is)"
