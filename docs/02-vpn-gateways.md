@@ -61,7 +61,10 @@ Adding an app to a VPN: its name in `host/wg/Corefile`, in the VPN's
 If Traefik doesn't issue the changed certificate (no new folder in
 `/srv/appdata/infra/friend-certs/`), it thinks the old one still covers it:
 `docker stop traefik && sudo mv /srv/appdata/infra/acme/friends-acme.json{,.old} && docker start traefik`,
-wait ~2 min, `docker restart friends-<stack>`, then delete the `.old` file.
+wait ~2 min (if `friends-acme.json` is still 0 bytes, `docker restart traefik`
+once more: the first start may not request anything), `docker restart friends-<stack>`,
+then delete the `.old` file. Symptom of this case: a new folder named after one of
+the added names (e.g. `transmission.home.aperture.blue/`) instead of `dash-<stack>.…/`.
 
 Catch: while the VPN is switched on, the friend's DNS depends on nautilus.
 If nautilus is down, their internet looks dead until they switch the VPN
