@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(curl -s https://ollama.com/huihui_ai/qwen3-coder-abliterated/tags)",
-      "PowerShell($p=\"C:\\\\Users\\\\Nathann\\\\OneDrive\\\\ClawdDrive\\\\Musique\"; $f=Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue; \"{0} files, {1:N2} GB\" -f $f.Count, \\(\\($f|Measure-Object Length -Sum\\).Sum/1GB\\); $f | Group-Object Extension | Sort-Object Count -Desc | Select-Object Count,Name | Format-Table -AutoSize; Get-ChildItem $p | Select-Object -First 30 Name,Mode)"
-    ]
-  }
-}
