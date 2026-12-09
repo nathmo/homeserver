@@ -14,6 +14,12 @@ services:
     environment:
       OLLAMA_KEEP_ALIVE: 30m
       OLLAMA_MAX_LOADED_MODELS: 1
+      # Default is 4096 tokens: Open WebUI chats got their start cut off after
+      # a few messages. q8_0 KV cache (needs flash attention) halves its VRAM,
+      # so a 14B model plus 16k context still fits on the 12 GB RTX 3060.
+      OLLAMA_CONTEXT_LENGTH: 16384
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: q8_0
     volumes:
       - /srv/models/ollama:/root/.ollama
     ports: ["127.0.0.1:11434:11434"]
