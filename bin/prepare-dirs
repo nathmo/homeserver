@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 done
 # folders inside the mounts that apps expect (Jellyfin libraries, Sonarr/Radarr
 # root folders, finished downloads of SABnzbd and Transmission)
-printf '%s\n' /mnt/data/media/movies /mnt/data/media/shows /mnt/data/media/downloads /mnt/data/media/torrents
+printf '%s\n' /mnt/data/media/movies /mnt/data/media/shows /mnt/data/media/downloads /mnt/data/media/torrents/movies /mnt/data/media/torrents/tv
 } | grep -E '^/(srv/appdata|srv/models|mnt/data|mnt/scratch)/' | sort -u | while read -r p; do
   [[ $p == *.* && ! -d $p ]] && continue     # a file (e.g. settings.yml), not a folder
   [[ -e $p ]] || { sudo install -d -o 1000 -g 1000 "$p"; echo "created $p"; }

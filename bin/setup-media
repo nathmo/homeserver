@@ -4,16 +4,19 @@
 Usage: bin/setup-media            (on nautilus; safe to re-run, only adds what is missing)
 
 Reads every API key from the apps' own config files under /srv/appdata, then:
-  Jellyfin  Movies + Shows libraries, NVENC transcoding, Traefik as known proxy
+  Jellyfin  Movies + Shows libraries, NVENC transcoding, Traefik as known proxy,
+            subtitles on by default (English) for users still on Jellyfin's defaults
   Transmission  finished -> /data/torrents, partial -> /incomplete, seed limits
   Radarr    root /data/movies, SABnzbd + Transmission (category movies), Jellyfin refresh, renaming
   Sonarr    root /data/shows,  SABnzbd + Transmission (category tv),     Jellyfin refresh, renaming
-  Prowlarr  pushes its indexers to Radarr and Sonarr
-  Bazarr    connected to Sonarr and Radarr
+  Radarr + Sonarr  audio language rules (LANGUAGE RULES below) in every quality profile
+  Prowlarr  public torrent indexers (PUBLIC_INDEXERS), pushed to Radarr and Sonarr
+  Bazarr    connected to Sonarr and Radarr, English + French subtitles, free providers
   Seerr     Radarr + Sonarr servers, application URL, finishes the setup wizard
 
 Still by hand (they are yours, not the apps'): the Usenet provider in SABnzbd,
-the indexers in Prowlarr (Usenet and/or torrent), the Jellyfin admin account, Bazarr subtitle providers.
+Usenet indexers in Prowlarr, the Jellyfin admin account, optional subtitle
+provider accounts in Bazarr (OpenSubtitles.com is the best free one).
 
 Needs a Jellyfin API key: taken from Seerr's settings if Seerr already knows
 Jellyfin, else from JELLYFIN_API_KEY in stacks/jellyfin/.env
@@ -32,13 +35,20 @@ TRAEFIK_NET = "172.20.0.0/16"   # proxy-jellyfin, where Traefik talks to Jellyfi
 # Seeding: stop a torrent once it uploaded as much as it downloaded, or after
 # 30 min without any peer asking for it. Radarr/Sonarr then remove it.
 SEED_RATIO, SEED_IDLE_MIN = 1.0, 30
+# Public torrent indexers that answer without a Cloudflare solver (Prowlarr
+# definition names). Knaben is a meta-search over many sites (1337x, EZTV, ...);
+# Torrent9 / World-torrent carry French releases (needed for French films).
+PUBLIC_INDEXERS = ["Knaben", "yts", "thepiratebay", "limetorrents", "torrent9", "world-torrent"]
+# Subtitles (Bazarr): providers that need no account.
+SUB_PROVIDERS = ["yifysubtitles", "gestdown", "tvsubtitles", "subtitlecat", "soustitreseu", "subsynchro"]
+SUB_PROFILE = "English + French"
 
 def call(method, url, headers, body=None, form=False):
     data = None
     h = dict(headers)
     if body is not None:
         if form:
-            data = urllib.parse.urlencode(body).encode()
+            data = urllib.parse.urlencode(body, doseq=True).encode()
             h["Content-Type"] = "application/x-www-form-urlencoded"
         else:
             data = json.dumps(body).encode()
@@ -117,6 +127,18 @@ else:
     net["KnownProxies"] = (net.get("KnownProxies") or []) + [TRAEFIK_NET]
     call("POST", f"{JF}/System/Configuration/network", JH, net); ok("Traefik as known proxy (applies after a Jellyfin restart)")
 
+# English subtitles on by default (Bazarr fetches English ones only for
+# English audio, so French films play without). Only users still on Jellyfin's
+# defaults are changed: each user can pick otherwise in their own settings.
+for u in call("GET", f"{JF}/Users", JH):
+    c = u["Configuration"]
+    if c.get("SubtitleMode") == "Always" and c.get("SubtitleLanguagePreference") == "eng":
+        same(f"user {u['Name']}: English subtitles"); continue
+    if c.get("SubtitleMode", "Default") != "Default" or c.get("SubtitleLanguagePreference"):
+        same(f"user {u['Name']}: own subtitle settings kept"); continue
+    c.update(SubtitleMode="Always", SubtitleLanguagePreference="eng")
+    call("POST", f"{JF}/Users/{u['Id']}/Configuration", JH, c); ok(f"user {u['Name']}: English subtitles")
+
 # ---------------------------------------------------------------- Transmission
 print("Transmission")
 def trpc(method, args=None):
@@ -185,6 +207,77 @@ def arr(name, base, key, root, cat_field, cat, rename_key):
 arr("radarr", RADARR, K["radarr"], "/data/movies", "movieCategory", "movies", "renameMovies")
 arr("sonarr", SONARR, K["sonarr"], "/data/shows", "tvCategory", "tv", "renameEpisodes")
 
+# ---------------------------------------------------------------- LANGUAGE RULES
+# Audio: English, except French originals stay French; any other original
+# (Korean, ...) only when no English release exists. Dubs in other languages
+# (e.g. a French dub of an American film) are refused, and a release carrying
+# a French dub next to another language is pushed down (its default track is
+# often the French one). Release scores (higher wins, after quality):
+#   English film   English 110 | EN+FR or "MULTi" 90 | French dub: refused
+#   French film    French 150  | FR+EN 90 | English dub 60
+#   Korean film    KO+EN 110 | English dub 60 | Korean 50 | KO+FR 30 | French dub: refused
+# Untagged releases count as the original language (Radarr's own rule).
+# Remux (untouched Blu-ray, ~30 GB a film) is left out of the 1080p profiles.
+LANG_IDS = {"English": 1, "French": 2, "Original": -2, "Unknown": 0}
+L = lambda lang, negate=False, required=False, other=False: ("lang", lang, other, negate, required)
+T = lambda regex, negate=False, required=False: ("title", regex, False, negate, required)
+FORMATS = [  # name, score, conditions (all "required" must hold, plus one of the others if any)
+    ("Audio: English", 60, [L("English")]),
+    ("Audio: original", 50, [L("Original")]),
+    # French and nothing but French, and that is the original: a French film in VO
+    ("VO française", 100, [L("French", required=True), L("Original", required=True),
+                           L("French", other=True, negate=True, required=True)]),
+    ("Extra French audio", -20, [L("French", required=True), L("French", other=True, required=True)]),
+    ("MULTi release", -20, [T(r"\bMULTi\b")]),
+    ("Wrong language", -10000, [L("English", True, True), L("Original", True, True), L("Unknown", True, True)]),
+]
+OBSOLETE_FORMATS = ["VO française + English dub", "French dub"]
+NO_REMUX = ("HD-1080p", "HD - 720p/1080p")
+def languages(name, base, key):
+    print(f"{name.capitalize()} languages")
+    H = {"X-Api-Key": key}; api = f"{base}/api/v3"
+    schema = {x["implementation"]: x for x in call("GET", f"{api}/customformat/schema", H)}
+    def spec(kind, value, other, negate, required):
+        sp = json.loads(json.dumps(schema["LanguageSpecification" if kind == "lang" else "ReleaseTitleSpecification"]))
+        sp.update(name=f"{'not ' if negate else ''}{'other than ' if other else ''}{value}", negate=negate, required=required)
+        field_set(sp["fields"], {"value": LANG_IDS[value], "exceptLanguage": other} if kind == "lang" else {"value": value})
+        return sp
+    sig = lambda specs: sorted((x["implementation"], x["negate"], x["required"], json.dumps([f.get("value") for f in x["fields"]]))
+                               for x in specs)
+    have = {c["name"]: c for c in call("GET", f"{api}/customformat", H)}
+    for old in OBSOLETE_FORMATS:
+        if old in have:
+            call("DELETE", f"{api}/customformat/{have.pop(old)['id']}", H); ok(f"format {old} removed")
+    for fname, _, conds in FORMATS:
+        specs = [spec(*c) for c in conds]
+        body = {"name": fname, "includeCustomFormatWhenRenaming": False, "specifications": specs}
+        if fname not in have:
+            have[fname] = call("POST", f"{api}/customformat", H, body); ok(f"format {fname}")
+        elif sig(have[fname]["specifications"]) != sig(specs):
+            body["id"] = have[fname]["id"]
+            have[fname] = call("PUT", f"{api}/customformat/{body['id']}", H, body); ok(f"format {fname} updated")
+        else:
+            same(f"format {fname}")
+    score = {have[n]["id"]: sc for n, sc, _ in FORMATS}
+    for q in call("GET", f"{api}/qualityprofile", H):
+        before = json.dumps(q, sort_keys=True)
+        for fi in q["formatItems"]:
+            if fi["format"] in score: fi["score"] = score[fi["format"]]
+        q["minFormatScore"] = 0
+        if "language" in q: q["language"] = {"id": -1, "name": "Any"}   # Radarr: the formats decide
+        if q["name"] in NO_REMUX:
+            for it in q["items"]:
+                for sub in it.get("items") or [it]:
+                    if "Remux" in sub.get("quality", {}).get("name", ""): sub["allowed"] = False
+                if it.get("quality") and "Remux" in it["quality"]["name"]: it["allowed"] = False
+        if json.dumps(q, sort_keys=True) == before:
+            same(f"profile {q['name']}")
+        else:
+            call("PUT", f"{api}/qualityprofile/{q['id']}", H, q); ok(f"profile {q['name']}: language scores, no remux" if q["name"] in NO_REMUX else f"profile {q['name']}: language scores")
+
+languages("radarr", RADARR, K["radarr"])
+languages("sonarr", SONARR, K["sonarr"])
+
 # ---------------------------------------------------------------- Prowlarr
 print("Prowlarr")
 PH = {"X-Api-Key": K["prowlarr"]}
@@ -198,6 +291,19 @@ for impl, url, key in (("Radarr", "http://radarr:7878", K["radarr"]), ("Sonarr",
     s.update(name=impl, syncLevel="fullSync")
     field_set(s["fields"], {"prowlarrUrl": "http://prowlarr:9696", "baseUrl": url, "apiKey": key})
     call("POST", f"{PROWLARR}/api/v1/applications", PH, s); ok(f"app {impl} (indexers sync to it)")
+have = {i["definitionName"].lower() for i in call("GET", f"{PROWLARR}/api/v1/indexer", PH)}
+ischema = {x["definitionName"].lower(): x for x in call("GET", f"{PROWLARR}/api/v1/indexer/schema", PH)}
+app_profile = call("GET", f"{PROWLARR}/api/v1/appprofile", PH)[0]["id"]
+for d in PUBLIC_INDEXERS:
+    if d.lower() in have:
+        same(f"indexer {d}"); continue
+    s = ischema[d.lower()]; s.update(enable=True, appProfileId=app_profile, priority=25)
+    req = urllib.request.Request(f"{PROWLARR}/api/v1/indexer", data=json.dumps(s).encode(), method="POST",
+                                 headers=dict(PH, **{"Content-Type": "application/json"}))
+    try:
+        urllib.request.urlopen(req, timeout=120).read(); ok(f"indexer {s['name']}")
+    except urllib.error.HTTPError as e:   # site down / behind Cloudflare today: skip, retry next run
+        print(f"  ! indexer {s['name']} not added: {e.read()[:150].decode(errors='replace')}")
 
 # ---------------------------------------------------------------- Bazarr
 print("Bazarr")
@@ -215,6 +321,48 @@ else:
         "settings-general-use_radarr": "true", "settings-radarr-ip": "radarr", "settings-radarr-port": "7878",
         "settings-radarr-apikey": K["radarr"], "settings-radarr-base_url": "/", "settings-radarr-ssl": "false",
     }, form=True); ok("Sonarr + Radarr")
+# Subtitles: English only when the audio is English (so they can be on by
+# default without covering French films), French unless the audio is French.
+bset = call("GET", f"{BAZARR}/api/system/settings", BH)
+profiles = call("GET", f"{BAZARR}/api/system/languages/profiles", BH)
+prof = next((p for p in profiles if p["name"] == SUB_PROFILE), None)
+if prof:
+    same(f"profile {SUB_PROFILE}")
+else:
+    pid = max([p["profileId"] for p in profiles], default=0) + 1
+    item = lambda i, lang, excl, only: {"id": i, "language": lang, "audio_exclude": excl, "audio_only_include": only,
+                                         "hi": "False", "forced": "False"}
+    prof = {"profileId": pid, "name": SUB_PROFILE, "cutoff": None, "originalFormat": False, "tag": None,
+            "mustContain": [], "mustNotContain": [],
+            "items": [item(1, "en", "False", "True"), item(2, "fr", "True", "False")]}
+    enabled = sorted({l["code2"] for l in call("GET", f"{BAZARR}/api/system/languages", BH) if l.get("enabled")} | {"en", "fr"})
+    call("POST", f"{BAZARR}/api/system/settings", BH,
+         {"languages-enabled": enabled, "languages-profiles": json.dumps(profiles + [prof])}, form=True)
+    ok(f"profile {SUB_PROFILE} (en with English audio, fr unless French audio)")
+g = bset["general"]; pid = str(prof["profileId"])
+want_b = {"serie_default_enabled": True, "serie_default_profile": pid, "movie_default_enabled": True, "movie_default_profile": pid}
+if all(str(g.get(k)).lower() == str(v).lower() for k, v in want_b.items()):
+    same("default profile for new films and series")
+else:
+    call("POST", f"{BAZARR}/api/system/settings", BH, {f"settings-general-{k}": str(v).lower() if isinstance(v, bool) else v
+                                                        for k, v in want_b.items()}, form=True)
+    ok("default profile for new films and series")
+missing = [p for p in SUB_PROVIDERS if p not in (g.get("enabled_providers") or [])]
+if not missing:
+    same("subtitle providers")
+else:
+    call("POST", f"{BAZARR}/api/system/settings", BH,
+         {"settings-general-enabled_providers": (g.get("enabled_providers") or []) + missing}, form=True)
+    ok(f"subtitle providers {', '.join(missing)}")
+for kind, idk in (("movies", "radarrId"), ("series", "sonarrSeriesId")):
+    items = call("GET", f"{BAZARR}/api/{kind}?start=0&length=-1", BH).get("data", [])
+    todo = [i[idk] for i in items if not i.get("profileId")]
+    if todo:
+        call("POST", f"{BAZARR}/api/{kind}", BH, {("radarrid" if kind == "movies" else "seriesid"): todo,
+                                                  "profileid": [pid] * len(todo)}, form=True)
+        ok(f"{len(todo)} existing {kind} -> {SUB_PROFILE}")
+    else:
+        same(f"existing {kind} have a profile")
 
 # ---------------------------------------------------------------- Seerr
 print("Seerr")
@@ -253,4 +401,4 @@ if call("GET", f"{S}/settings/public", {}).get("initialized"):
 else:
     call("POST", f"{S}/settings/initialize", SH, {}); ok("setup finished")
 
-print("Done. By hand: Usenet provider (SABnzbd), indexers (Prowlarr), subtitle providers (Bazarr).")
+print("Done. Optional by hand: Usenet provider (SABnzbd) + Usenet indexer (Prowlarr), OpenSubtitles.com account (Bazarr).")

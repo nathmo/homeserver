@@ -17,6 +17,37 @@ This one stack holds the whole media chain: Jellyfin (watch), Seerr
 | Old / obscure stuff | depends on provider retention (years) | depends on someone still seeding |
 | Files land in | `/data/downloads/movies` or `/tv`, then moved | `/data/torrents/movies` or `/tv`, then hardlinked (keeps seeding, no double space) |
 
+## Languages (what gets downloaded, what Jellyfin shows)
+
+- **Audio:** English. A French film stays in French. Another original
+  (Korean, Japanese, ...) is taken only when no English dub is found.
+  Dubs in any other language (e.g. a French dub of an American film) are
+  refused; a release with a French dub *next to* the right language is
+  only taken when nothing cleaner exists (its default track is often French).
+  These are the custom formats *Audio: English*, *Audio: original*,
+  *VO française*, *Extra French audio*, *MULTi release*, *Wrong language* in
+  Radarr/Sonarr (Settings → Custom Formats, scores in Settings → Profiles);
+  the scoring table is at `LANGUAGE RULES` in `bin/setup-media`.
+- **Subtitles (Bazarr, profile *English + French*):** English subtitles
+  for English audio, French subtitles unless the audio is French. Free
+  providers only; an OpenSubtitles.com account (free) finds many more:
+  Bazarr → Settings → Providers.
+- **Jellyfin:** subtitles *Always*, English (set for users still on the
+  defaults; each user can change it under their profile → Subtitles). So
+  English films play with English subtitles, French films without.
+  After adding Jellyfin users, run `bin/setup-media` again.
+
+Quality: Seerr requests use the **HD-1080p** profile (1080p Blu-ray/WEB,
+no ~30 GB remuxes).
+
+## Indexers
+
+Prowlarr has public torrent indexers (no account): Knaben (searches many
+sites, incl. 1337x and EZTV), YTS, The Pirate Bay, LimeTorrents, and the
+French Torrent9 and World-torrent (French films). Sites behind Cloudflare
+(1337x, EZTV direct) are left out. Add a Usenet indexer there when you have
+one; `PUBLIC_INDEXERS` in `bin/setup-media` lists the torrent ones.
+
 Sonarr/Radarr search both kinds of indexers in Prowlarr. When the same
 release exists on both, their default **delay profile** (Settings →
 Profiles) prefers Usenet; change *Preferred protocol* there if you want
@@ -32,12 +63,13 @@ bin/setup-media
 
 It wires everything else together with the API keys it reads from the apps'
 own config files (libraries, NVENC, root folders, SABnzbd and Transmission
-in Radarr/Sonarr, Transmission folders and seed limits,
+in Radarr/Sonarr, Transmission folders and seed limits, language rules,
+public torrent indexers, subtitle languages and providers,
 Jellyfin refresh, Prowlarr → Radarr/Sonarr, Bazarr → Sonarr/Radarr, Seerr →
 Radarr/Sonarr, finishes Seerr's wizard). Safe to re-run: it only adds what
-is missing. Left for you: the Usenet provider in SABnzbd, indexers in
-Prowlarr (they sync to Radarr/Sonarr by themselves), subtitle providers in
-Bazarr, and users. The manual steps below are what it does, for reference.
+is missing. Left for you: the Usenet provider in SABnzbd and a Usenet
+indexer in Prowlarr (only if you want Usenet), an optional OpenSubtitles.com
+account in Bazarr, and users. The manual steps below are what it does, for reference.
 
 
 Do it in this order: Jellyfin → the download apps → Seerr.
@@ -146,9 +178,9 @@ Same as Radarr with root folder `/data/shows`, category `tv` (SABnzbd and Transm
 
 **Bazarr** — https://bazarr.home.aperture.blue (subtitles, optional)
 
-1. Settings → Languages: add a profile (e.g. French + English), set it as
+1. Settings → Languages: profile *English + French* (see Languages above),
    default for movies and series.
-2. Settings → Providers: OpenSubtitles.com (free account) and others.
+2. Settings → Providers: the free ones are on; add OpenSubtitles.com (free account).
 3. Settings → Sonarr: host `sonarr`, port `8989`, API key. Settings →
    Radarr: host `radarr`, port `7878`, API key.
 
