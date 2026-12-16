@@ -46,9 +46,12 @@ Traefik gets it from Let's Encrypt with a second resolver
 to `/srv/appdata/infra/friend-certs/`; Caddy reloads it when renewed. The
 `*.home` wildcard key never leaves Traefik.
 
-The game server name `mc.home.aperture.blue` only works through the
-Minecraft VPN (port 25565 is not published on the LAN): household players
-use a Minecraft VPN profile too. Without DNS (IP only), apps stay reachable
+The game server is also public: TCP 25565 is published on nautilus and the
+router forwards it, so players can simply use `dyn.aperture.blue` without
+any VPN. Offline mode lets anyone pick any name, so the whitelist is on
+(`MC_WHITELIST_PLAYERS`, ops in `MC_OPS` bypass it); add players there before
+they join. Through the Minecraft VPN the name `mc.home.aperture.blue` still
+works. Without DNS (IP only), apps stay reachable
 on their own ports: Jellyfin `10.81.0.1:8096`, Seerr `:5055`, Sonarr `:8989`,
 Radarr `:7878`, Prowlarr `:9696`, SABnzbd `:8080`, Bazarr `:6767`,
 Transmission `:9091`, Immich

@@ -20,7 +20,7 @@
 - Minecraft:
     - VPN:            { href: https://vpn-minecraft.home.aperture.blue, icon: wireguard.svg, description: "vpn-minecraft.home.aperture.blue", server: local, container: wg-minecraft }
     - Start page:     { href: https://dash-minecraft.home.aperture.blue, icon: mdi-view-dashboard, description: "dash.aperture.blue", server: local, container: friends-minecraft }
-    - Server:         { icon: minecraft.svg, description: "Paper 26.3 · mc.home.aperture.blue (VPN)", server: local, container: minecraft }
+    - Server:         { icon: minecraft.svg, description: "Paper 26.3 · dyn.aperture.blue (public, whitelist)", server: local, container: minecraft }
     - Map:            { href: https://map.home.aperture.blue, icon: mdi-map, description: "map.home.aperture.blue", server: local, container: minecraft }
     - Files:          { href: https://mc-files.home.aperture.blue, icon: filebrowser.svg, description: "mc-files.home.aperture.blue", server: local, container: minecraft-files }
 
