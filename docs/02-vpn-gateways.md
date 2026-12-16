@@ -50,7 +50,8 @@ The game server is also public: TCP 25565 is published on nautilus and the
 router forwards it, so players can simply use `dyn.aperture.blue` without
 any VPN. Offline mode lets anyone pick any name, so the whitelist is on
 (`MC_WHITELIST_PLAYERS`, ops in `MC_OPS` bypass it); add players there before
-they join. Through the Minecraft VPN the name `mc.home.aperture.blue` still
+they join, then "Update the stack". Names are case-sensitive (offline UUIDs are
+computed from them); console `/whitelist` edits are replaced at the next start. Through the Minecraft VPN the name `mc.home.aperture.blue` still
 works. Without DNS (IP only), apps stay reachable
 on their own ports: Jellyfin `10.81.0.1:8096`, Seerr `:5055`, Sonarr `:8989`,
 Radarr `:7878`, Prowlarr `:9696`, SABnzbd `:8080`, Bazarr `:6767`,

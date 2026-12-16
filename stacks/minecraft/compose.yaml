@@ -23,6 +23,30 @@ services:
     restart: unless-stopped
     tty: true
     stdin_open: true          # Portainer > Containers > minecraft > Attach = live server console
+    # Offline mode: a whitelist entry must carry the player's OFFLINE UUID (md5 of "OfflinePlayer:<name>",
+    # version 3). The image's WHITELIST helper looks names up at Mojang and writes premium UUIDs, which
+    # never match. So whitelist.json is written here at every start from MC_WHITELIST_PLAYERS: that
+    # variable is the whole list (console /whitelist edits are replaced at the next start). Names are
+    # case-sensitive: exactly as typed in the player's launcher.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -eu
+        ouuid() {
+          h=$$(printf 'OfflinePlayer:%s' "$$1" | md5sum | cut -c1-32)
+          b6=$$(( (0x$${h:12:2} & 0x0f) | 0x30 )); b8=$$(( (0x$${h:16:2} & 0x3f) | 0x80 ))
+          h=$${h:0:12}$$(printf %02x $$b6)$${h:14:2}$$(printf %02x $$b8)$${h:18}
+          echo "$${h:0:8}-$${h:8:4}-$${h:12:4}-$${h:16:4}-$${h:20:12}"
+        }
+        out=
+        IFS=, read -ra names <<< "$$WL_PLAYERS"
+        for n in "$${names[@]}"; do
+          n=$$(echo "$$n" | tr -d ' '); [ -n "$$n" ] || continue
+          out="$$out$${out:+,}{\"uuid\":\"$$(ouuid "$$n")\",\"name\":\"$$n\"}"
+        done
+        echo "[$$out]" > /data/whitelist.json && chown 1000:1000 /data/whitelist.json
+        exec /image/scripts/start
     environment:
       EULA: ${MINECRAFT_EULA:-FALSE}
       TYPE: PAPER
@@ -39,7 +63,7 @@ services:
       OPS: ${MC_OPS:-}                       # admins, comma-separated player names
       ENABLE_WHITELIST: ${MC_WHITELIST:-TRUE}
       ENFORCE_WHITELIST: ${MC_WHITELIST:-TRUE}  # kick players removed from the list
-      WHITELIST: ${MC_WHITELIST_PLAYERS:-}
+      WL_PLAYERS: ${MC_WHITELIST_PLAYERS:-}   # -> whitelist.json (entrypoint above); NOT the image's WHITELIST
       MAX_WORLD_SIZE: ${MC_WORLD_RADIUS:-4096}   # hard limit (radius, blocks)
       # Plugins: Dynmap (web map), Chunky (pre-generation), LoginTo (passwords for cracked clients)
       PLUGINS: https://github.com/webbukkit/dynmap/releases/download/ce-3.9.0/Dynmap-CE-3.9.0-spigot.jar
