@@ -4,6 +4,7 @@ name: documents
 networks:
   proxy: { external: true }
   internal: {}
+  scan: {}   # scan-inbox alone: it shares no network with paperless or its database
 services:
   paperless:
     image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1
@@ -38,6 +39,29 @@ services:
       traefik.docker.network: proxy
       traefik.http.routers.paperless.rule: Host(`paperless.${DOMAIN}`)
       traefik.http.services.paperless.loadbalancer.server.port: "8000"
+  scan-inbox:
+    # FTP drop box for the printer/scanner (Brother "Scan to FTP"): files land in tank/inbox/scans,
+    # paperless picks them up within a minute. LAN only, one account locked into that folder.
+    # Printer profile: host ${LAN_IP}, port 21, user scanner, password SCAN_FTP_PASSWORD (bin/creds scan),
+    # store directory "/", passive mode on, file type PDF.
+    # The image only publishes "latest": pinned by digest (vsftpd 3.0.5, 2026-11-14).
+    image: delfer/alpine-ftp-server@sha256:b27013e7436cea343826ba7edb77aa3a8b2d22df14e366b82d10a3b0b5ecc880
+    container_name: scan-inbox
+    restart: unless-stopped
+    environment:
+      USERS: scanner|${SCAN_FTP_PASSWORD}|/scans|1000|1000   # same uid as paperless: it deletes what it consumed
+      ADDRESS: ${LAN_IP}              # address announced for passive-mode data connections
+      MIN_PORT: 21000
+      MAX_PORT: 21010
+      CONF_CHROOT_LOCAL_USER: "YES"
+      CONF_ALLOW_WRITEABLE_CHROOT: "YES"
+      CONF_FTPD_BANNER: scan inbox
+    volumes:
+      - /mnt/data/inbox/scans:/scans
+    ports:
+      - "${LAN_IP}:21:21/tcp"
+      - "${LAN_IP}:21000-21010:21000-21010/tcp"
+    networks: [scan]
   paperless-db:
     image: postgres:17.12
     container_name: paperless-db
