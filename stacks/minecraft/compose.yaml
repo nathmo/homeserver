@@ -64,6 +64,7 @@ services:
       ENABLE_WHITELIST: ${MC_WHITELIST:-TRUE}
       ENFORCE_WHITELIST: ${MC_WHITELIST:-TRUE}  # kick players removed from the list
       WL_PLAYERS: ${MC_WHITELIST_PLAYERS:-}   # -> whitelist.json (entrypoint above); NOT the image's WHITELIST
+      HIDE_ONLINE_PLAYERS: "TRUE"             # server-list ping must not reveal whitelisted names
       MAX_WORLD_SIZE: ${MC_WORLD_RADIUS:-4096}   # hard limit (radius, blocks)
       # Plugins: Dynmap (web map), Chunky (pre-generation), LoginTo (passwords for cracked clients)
       PLUGINS: https://github.com/webbukkit/dynmap/releases/download/ce-3.9.0/Dynmap-CE-3.9.0-spigot.jar
