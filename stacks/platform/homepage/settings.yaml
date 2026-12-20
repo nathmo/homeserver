@@ -14,5 +14,5 @@ layout:
   AI: { style: row, columns: 2 }
   Home: { style: row, columns: 2 }
   Personal: { style: row, columns: 2 }
-  Admin: { style: row, columns: 4 }
+  Admin: { style: row, columns: 3 }
   Background: { style: row, columns: 3 }

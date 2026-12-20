@@ -102,6 +102,7 @@ const GROUPS = {
     dns("Pi-hole DNS (internet)", "example.com"),
     // whoami answers through Traefik with the wildcard certificate: alert 21/14/7 days before it expires
     web("Traefik + certificate", "whoami", "/", { expiryNotification: true }),
+    web("Disk health (Scrutiny)", "disks", "/api/health"),
     ctr("Docker socket proxy", "socket-proxy"),
     ctr("Friend certificate dumper", "certs-dumper"),
   ],

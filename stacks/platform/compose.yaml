@@ -1,4 +1,4 @@
-# Dashboard, uptime monitoring, image-update notices.
+# Dashboard, uptime monitoring, disk health, image-update notices.
 name: platform
 networks:
   proxy: { external: true }
@@ -42,6 +42,28 @@ services:
       traefik.enable: "true"
       traefik.http.routers.uptime.rule: Host(`status.${DOMAIN}`)
       traefik.http.services.uptime.loadbalancer.server.port: "3001"
+  # Disk health (SMART) for the Homepage tile; reads all three disks once a day.
+  scrutiny:
+    image: ghcr.io/analogj/scrutiny:v0.11.0-omnibus
+    container_name: scrutiny
+    restart: unless-stopped
+    cap_add: [SYS_RAWIO, SYS_ADMIN]   # SMART on SATA / on NVMe
+    environment:
+      TZ: ${TZ}
+      COLLECTOR_RUN_STARTUP: "true"   # first reading right after start, then daily at midnight
+    devices:
+      - /dev/disk/by-id/ata-TOSHIBA_MD10ADA10TV_Y4J0A06CFNZL:/dev/sda   # 10 TB data HDD
+      - /dev/nvme0                                                      # system + scratch NVMe
+      - /dev/nvme1
+    volumes:
+      - /run/udev:/run/udev:ro
+      - /srv/appdata/platform/scrutiny/config:/opt/scrutiny/config
+      - /srv/appdata/platform/scrutiny/influxdb:/opt/scrutiny/influxdb
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.scrutiny.rule: Host(`disks.${DOMAIN}`)
+      traefik.http.services.scrutiny.loadbalancer.server.port: "8080"
   diun:
     image: crazymax/diun:4.34.0
     container_name: diun
