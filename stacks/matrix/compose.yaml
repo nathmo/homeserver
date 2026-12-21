@@ -1,6 +1,6 @@
 # Matrix: Synapse (federation OFF, no public registration), Element web,
-# and mautrix bridges that pull WhatsApp / Signal / Messenger+Instagram /
-# Discord (/ Telegram) conversations into one Matrix account per person.
+# and mautrix bridges that pull WhatsApp / Signal / Messenger / Instagram /
+# Slack / Discord (/ Telegram) conversations into one Matrix account per person.
 # First install: stacks/matrix/setup.sh (generates configs), then deploy.
 # Users: @name:aperture.blue, homeserver https://matrix.home.aperture.blue
 name: matrix
@@ -70,6 +70,17 @@ services:
     image: dock.mau.dev/mautrix/meta:v0.2611.0
     container_name: mautrix-meta
     volumes: [/srv/appdata/matrix/bridges/meta:/data]
+  mautrix-instagram:
+    # Instagram is its own bridge since v26.08: same image, "ig-" tag.
+    <<: *bridge
+    image: dock.mau.dev/mautrix/meta:ig-v0.2611.0
+    container_name: mautrix-instagram
+    volumes: [/srv/appdata/matrix/bridges/instagram:/data]
+  mautrix-slack:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/slack:v0.2611.0
+    container_name: mautrix-slack
+    volumes: [/srv/appdata/matrix/bridges/slack:/data]
   mautrix-discord:
     <<: *bridge
     image: dock.mau.dev/mautrix/discord:v0.7.7

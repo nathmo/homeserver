@@ -40,7 +40,9 @@
     - Synapse:        { icon: matrix.svg, description: "matrix.home.aperture.blue", server: local, container: synapse }
     - WhatsApp:       { icon: whatsapp.svg, description: "@whatsappbot:aperture.blue", server: local, container: mautrix-whatsapp }
     - Signal:         { icon: signal.svg, description: "@signalbot:aperture.blue", server: local, container: mautrix-signal }
-    - Meta:           { icon: facebook-messenger.svg, description: "Messenger · Instagram", server: local, container: mautrix-meta }
+    - Messenger:      { icon: facebook-messenger.svg, description: "@facebookbot:aperture.blue", server: local, container: mautrix-meta }
+    - Instagram:      { icon: instagram.svg, description: "@instagrambot:aperture.blue", server: local, container: mautrix-instagram }
+    - Slack:          { icon: slack.svg, description: "@slackbot:aperture.blue", server: local, container: mautrix-slack }
     - Discord:        { icon: discord.svg, description: "@discordbot:aperture.blue", server: local, container: mautrix-discord }
 
 - AI:

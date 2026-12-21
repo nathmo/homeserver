@@ -80,6 +80,8 @@ const GROUPS = {
     ctr("WhatsApp bridge", "mautrix-whatsapp"),
     ctr("Signal bridge", "mautrix-signal"),
     ctr("Meta bridge", "mautrix-meta"),
+    ctr("Instagram bridge", "mautrix-instagram"),
+    ctr("Slack bridge", "mautrix-slack"),
     ctr("Discord bridge", "mautrix-discord"),
   ],
   AI: [

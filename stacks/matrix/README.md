@@ -20,11 +20,28 @@ Start a chat with the bot, send `login`, follow the instructions:
 | --- | --- | --- |
 | WhatsApp | `@whatsappbot:aperture.blue` | QR code from the WhatsApp app (Linked devices) |
 | Signal | `@signalbot:aperture.blue` | QR code from the Signal app (Linked devices) |
-| Messenger / Instagram | `@facebookbot:aperture.blue` | cookies from a logged-in browser (bot explains) |
+| Messenger | `@facebookbot:aperture.blue` | `login facebook`, then cookies (see below) |
+| Instagram | `@instagrambot:aperture.blue` | `login instagram`, then cookies (see below) |
+| Slack | `@slackbot:aperture.blue` | `login token`, then token + cookie from app.slack.com (bot explains) |
 | Discord | `@discordbot:aperture.blue` | QR code from the Discord app |
 | Telegram | `@telegrambot:aperture.blue` | phone number (after enabling, see below) |
 
 Each person's chats are only visible in their own Matrix account.
+
+### Cookies for Messenger / Instagram
+1. Private browser window, log in to facebook.com (or instagram.com).
+2. F12 > Network, filter `graphql`, click around until requests appear.
+3. Right-click one > Copy > **Copy as cURL (bash / POSIX)**, not the cmd / Windows variant.
+4. Paste it to the bot as one message, then close the window **without logging out**.
+
+Instagram cookies only work with the Instagram bot, Facebook ones with the Facebook bot.
+
+## Add a bridge to a running install
+```sh
+stacks/matrix/setup.sh instagram slack   # only the new ones: re-running an existing bridge renews its tokens
+docker restart synapse                   # picks up the new registrations
+```
+Then deploy the stack.
 
 ## Telegram bridge (prepared)
 1. https://my.telegram.org > API development tools > create an app.

@@ -9,8 +9,8 @@ cd "$(dirname "$0")/../.."
 ENV=stacks/matrix/.env; get() { grep "^$1=" $ENV | cut -d= -f2-; }
 SERVER=aperture.blue; A=/srv/appdata/matrix; DBPW=$(get MATRIX_DB_PASSWORD)
 img() { grep -A3 "container_name: mautrix-$1" stacks/matrix/compose.yaml >/dev/null; grep -B1 "container_name: mautrix-$1" stacks/matrix/compose.yaml | grep image: | awk '{print $2}'; }
-declare -A PORT=([whatsapp]=29318 [signal]=29328 [meta]=29319 [discord]=29334 [telegram]=29317)
-BRIDGES=("${@:-whatsapp signal meta discord}"); BRIDGES=(${BRIDGES[@]})
+declare -A PORT=([whatsapp]=29318 [signal]=29328 [meta]=29319 [instagram]=29320 [slack]=29335 [discord]=29334 [telegram]=29317)
+BRIDGES=("${@:-whatsapp signal meta instagram slack discord}"); BRIDGES=(${BRIDGES[@]})
 
 # --- Synapse
 if [[ ! -f $A/synapse/homeserver.yaml ]]; then
@@ -41,6 +41,10 @@ sudo install -d -o 991 -g 991 $A/synapse/appservices
 # --- bridges
 for b in "${BRIDGES[@]}"; do
   d=$A/bridges/$b; image=$(img $b); sudo install -d -o 1337 -g 1337 $d
+  # bridge added after the first start of matrix-db: initdb.sh no longer runs, create its database here
+  if docker exec matrix-db true 2>/dev/null && ! docker exec matrix-db psql -U synapse -Atc "select 1 from pg_database where datname='mautrix_$b'" | grep -q 1; then
+    docker exec matrix-db psql -v ON_ERROR_STOP=1 -U synapse -c "CREATE DATABASE mautrix_$b OWNER synapse ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0;"
+  fi
   [[ -f $d/config.yaml ]] || docker run --rm -v $d:/data "$image" >/dev/null 2>&1 || true
   sudo python3 - $d/config.yaml $b "$SERVER" "postgres://synapse:$DBPW@matrix-db/mautrix_$b?sslmode=disable" ${PORT[$b]} \
       "$(get TELEGRAM_API_ID)" "$(get TELEGRAM_API_HASH)" <<'PY'
