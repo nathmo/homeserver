@@ -25,13 +25,19 @@ nvidia-smi                                  # must list the RTX 3060
 nautilus lives at **192.168.3.10** (gateway and DNS 192.168.3.1). Keep that
 address out of the router's DHCP range.
 
+The card is matched by its MAC address (`ip -br link`), not by its name: the
+name (`eno2`, `enp0s31f6`, ...) changes with BIOS settings, and a config tied
+to the old name leaves the machine without network.
+
 Write `/etc/netplan/50-cloud-init.yaml` (mode 600) with:
 
 ```yaml
 network:
   version: 2
   ethernets:
-    eno2:
+    lan:
+      match:
+        macaddress: "MAC_OF_THE_WIRED_CARD"
       dhcp4: false
       addresses: [192.168.3.10/24]
       routes:
@@ -43,6 +49,8 @@ network:
 
 ```sh
 sudo chmod 600 /etc/netplan/50-cloud-init.yaml
+# keep cloud-init from ever rewriting that file with the installer's network
+echo 'network: {config: disabled}' | sudo tee /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
 sudo netplan try      # press Enter within 120 s to keep it, otherwise it rolls back
 ```
 
