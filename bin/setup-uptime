@@ -94,6 +94,7 @@ const GROUPS = {
     ctr("ARTEX database", "artex-db"),
     web("BBOT scans", "osint", "/health"),
     ctr("BBOT", "bbot"),
+    web("SpiderFoot", "spiderfoot", "/", { accepted_statuscodes: ["200-299", "401"] }),   // basic auth
   ],
   Home: [
     web("Home Assistant", "ha"),

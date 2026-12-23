@@ -29,6 +29,7 @@ row "ArchiveBox"      "https://archive.$D"         admin  "$(val archive ARCHIVE
 row "Pi-hole"         "https://pihole.$D"          "-"    "$(val infra PIHOLE_PASSWORD)"
 row "Traefik"         "https://traefik.$D"         admin  "$(val infra TRAEFIK_DASHBOARD_PASSWORD)"
 row "BBOT scans"      "https://osint.$D"           admin  "$(val osint OSINT_FILES_PASSWORD)"
+row "SpiderFoot"      "https://spiderfoot.$D"      admin  "$(val osint SPIDERFOOT_PASSWORD)"
 row "LLM sandbox"    "http://sandbox:8000 (Open WebUI)" "API key" "$(val sandbox SANDBOX_API_KEY)"
 row "Vaultwarden adm" "https://vault.$D/admin"     token  "$(val personal VAULTWARDEN_ADMIN_TOKEN)"
 [[ -z $f ]] && cat <<TXT

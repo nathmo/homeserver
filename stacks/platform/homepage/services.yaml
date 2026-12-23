@@ -53,6 +53,7 @@
 - Security:
     - ARTEX:          { href: https://artex.home.aperture.blue, icon: mdi-shield-bug, description: "artex.home.aperture.blue", server: local, container: artex }
     - BBOT scans:     { href: https://osint.home.aperture.blue, icon: mdi-radar, description: "osint.home.aperture.blue · bin/bbot", server: local, container: bbot-files }
+    - SpiderFoot:     { href: https://spiderfoot.home.aperture.blue, icon: mdi-spider, description: "spiderfoot.home.aperture.blue", server: local, container: spiderfoot }
 
 - Home:
     - Home Assistant: { href: https://ha.home.aperture.blue, icon: home-assistant.svg, description: "ha.home.aperture.blue", server: local, container: homeassistant }

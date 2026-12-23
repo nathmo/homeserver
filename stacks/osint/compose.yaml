@@ -1,6 +1,7 @@
 # OSINT: BBOT, the recursive recon scanner (subdomains, emails, web, cloud), and
 # a read-only File Browser on its scan results. BBOT has no web UI: scans run
-# from a shell on nautilus with bin/bbot (see README.md).
+# from a shell on nautilus with bin/bbot (see README.md). SpiderFoot is the
+# point-and-click one: scans start and are browsed in its web UI.
 name: osint
 networks:
   proxy: { external: true }
@@ -51,3 +52,28 @@ services:
       traefik.enable: "true"
       traefik.http.routers.osint.rule: Host(`osint.${DOMAIN}`)
       traefik.http.services.osint.loadbalancer.server.port: "80"
+
+  spiderfoot:
+    # No published image: built from upstream's last commit (Nov 2023, after v4.0;
+    # the project is dormant). Portainer builds it on deploy.
+    build: https://github.com/smicallef/spiderfoot.git#0f815a203afebf05c98b605dba5cf0475a0ee5fd
+    image: homelab/spiderfoot:0f815a2
+    container_name: spiderfoot
+    restart: unless-stopped
+    user: 1000:1000
+    security_opt: [no-new-privileges:true]
+    environment:
+      TZ: ${TZ}
+    volumes:
+      # spiderfoot.db (scans, results, settings and API keys), logs, cache.
+      - /srv/appdata/osint/spiderfoot:/var/lib/spiderfoot
+    cpus: ${SPIDERFOOT_CPUS:-4}
+    mem_limit: ${SPIDERFOOT_RAM:-4g}
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.spiderfoot.rule: Host(`spiderfoot.${DOMAIN}`)
+      traefik.http.routers.spiderfoot.middlewares: spiderfoot-auth
+      # SpiderFoot's UI has no login of its own: admin / SPIDERFOOT_PASSWORD (bin/creds spiderfoot).
+      traefik.http.middlewares.spiderfoot-auth.basicauth.users: ${SPIDERFOOT_HTPASSWD}
+      traefik.http.services.spiderfoot.loadbalancer.server.port: "5001"

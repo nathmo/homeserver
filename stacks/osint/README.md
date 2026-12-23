@@ -55,6 +55,23 @@ modules:
 `bin/bbot -l` lists modules and which ones need a key. Keys apply from the
 next scan; no redeploy needed.
 
+## SpiderFoot (web UI)
+
+[SpiderFoot](https://github.com/smicallef/spiderfoot) does the same kind of
+recon with a browser UI: https://spiderfoot.home.aperture.blue (`admin` /
+`bin/creds spiderfoot`, a Traefik login since SpiderFoot has none). New Scan:
+give a target, then pick a use case:
+
+- **Passive**: third-party sources only; the target never sees your IP.
+- **Footprint** / **Investigate**: also query the target's DNS and web servers.
+- **All**: every module, slow and loud. Only for things you own or may test.
+
+Results, graphs and CSV/JSON exports stay in the UI. Everything (scans,
+settings, API keys under Settings) is in
+`/srv/appdata/osint/spiderfoot/spiderfoot.db`. There is no published image:
+Portainer builds it from upstream's last commit (2023, the project is
+dormant) on deploy; the first build takes a few minutes.
+
 ## Graph view (later)
 
 BBOT can also write to Neo4j (`-om neo4j`) for a clickable graph of what it
