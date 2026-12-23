@@ -7,8 +7,12 @@ per task. Every finding links to the captured HTTP request and response that
 proves it. At https://artex.home.aperture.blue.
 
 **Only point it at systems you own or have written permission to test.**
-Scans leave from your home IP. Each task is limited to the scope you give it
-by its egress proxy, but nothing else stops it reaching your LAN.
+Scans leave from your home IP. A task's web traffic goes through its egress
+proxy, which checks it against the task's scope and records it. Raw
+connections from its tools (nmap, a Python socket) are **not** limited: ARTEX
+logs `EGRESS ENFORCEMENT IS OFF` at start because upstream's egress-guard
+overlay (`docker-compose.egress.yml`) is not set up here. Until it is, a task
+can reach anything nautilus can, the LAN included. Watch what it does.
 
 ## How it runs
 

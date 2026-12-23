@@ -40,8 +40,13 @@ deploy() {
     env=$(api "$API/stacks/$id" | jq --argjson f "$env" --arg o " ${OVERRIDE:-} " '
       [.Env[] | select(.name as $n | $o | contains(" "+$n+" ") | not)] as $p
       | $p + [$f[] | select(.name as $n | $p | map(.name) | index($n) | not)]')
-    api -X PUT "$API/stacks/$id/git/redeploy?endpointId=$EP" -d "$(jq -n --argjson e "$env" \
-      '{env:$e, pullImage:true, prune:true, repositoryReferenceName:"refs/heads/main"}')" >/dev/null
+    # A stack that builds its own image (build: in compose) cannot pull it: Portainer
+    # would stop at "pull access denied". Its image is rebuilt on nautilus instead.
+    local pull=true
+    grep -qE '^\s+build:' "stacks/$s/compose.yaml" && { pull=false
+      docker compose --project-directory "stacks/$s" --env-file "stacks/$s/.env" build -q; }
+    api -X PUT "$API/stacks/$id/git/redeploy?endpointId=$EP" -d "$(jq -n --argjson e "$env" --argjson p $pull \
+      '{env:$e, pullImage:$p, prune:true, repositoryReferenceName:"refs/heads/main"}')" >/dev/null
     echo "redeployed $s"
   fi
 }
