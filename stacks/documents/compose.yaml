@@ -27,6 +27,7 @@ services:
       PAPERLESS_OCR_LANGUAGES: fra deu
       PAPERLESS_FILENAME_FORMAT: "{{ created_year }}/{{ correspondent }}/{{ created }} {{ title }}"
       PAPERLESS_CONSUMER_RECURSIVE: "true"
+      PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS: "true"   # consume/Impot/x.pdf gets the tag "Impot"
       PAPERLESS_CONSUMER_POLLING: 60
     volumes:
       - /srv/appdata/documents/data:/usr/src/paperless/data
