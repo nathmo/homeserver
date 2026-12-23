@@ -19,6 +19,7 @@ services:
       PORTAINER_URL: https://${LAN_IP}:9443
       PORTAINER_TOKEN: ${PORTAINER_TOKEN:-}     # for sandbox-reset and stack deploys
       TZ: ${TZ}
+      SANDBOX_MAX_OUTPUT: ${SANDBOX_MAX_OUTPUT:-12000}   # characters of command output returned to the model
     volumes:
       # The only thing that survives a reset: its SSH key and known_hosts.
       - /srv/appdata/sandbox/ssh:/home/agent/.ssh

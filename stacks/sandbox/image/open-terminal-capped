@@ -1,0 +1,44 @@
+#!/opt/open-terminal/bin/python3
+# Open Terminal, with a cap on how much command output goes back to the model.
+# Open Terminal returns the whole output of a command, however big: one
+# "top -b" (which never ends) sent 4 million tokens to a 16k-context model.
+# Above SANDBOX_MAX_OUTPUT characters, the response keeps the beginning and
+# the end and says what was cut. The full output stays in the process log.
+import json
+import os
+import sys
+
+import open_terminal.main as ot
+
+MAX = int(os.environ.get("SANDBOX_MAX_OUTPUT", "12000"))
+_original = ot.log_response
+
+
+async def capped_log_response(path, metadata, offset=0, tail=None):
+    response = await _original(path, metadata, offset=offset, tail=tail)
+    if os.path.getsize(response.path) <= MAX:
+        return response
+    with open(response.path, encoding="utf-8") as f:
+        data = json.load(f)
+    text = "".join(entry.get("data", "") for entry in data.get("output", []))
+    if len(text) > MAX:
+        head, end = text[: MAX * 2 // 3], text[-(MAX // 3):]
+        cut = len(text) - len(head) - len(end)
+        note = (
+            f"\n\n[... {cut} characters cut: tool output is limited to {MAX}. "
+            "Filter it (grep, head, tail, wc -l) or write it to a file and read parts. "
+            "If the command never ends (top without -n1, tail -f, watch, ping without -c), "
+            "stop it with kill_process. ...]\n\n"
+        )
+        data["output"] = [{"type": "output", "data": head + note + end}]
+        data["truncated"] = True
+        with open(response.path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+    return response
+
+
+ot.log_response = capped_log_response
+
+from open_terminal.cli import main  # noqa: E402
+
+sys.exit(main())

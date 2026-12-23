@@ -28,6 +28,9 @@ unless asked.
 - Stacks are changed in git and redeployed through Portainer
   (`ssh nautilus 'cd /srv/homelab && bin/portainer-deploy <stack>'`), never
   with `docker compose up` on a stack Portainer owns.
+- Every command must end by itself: `top -bn1`, not `top`; `ping -c 3`;
+  never `tail -f` or `watch`. Tool output is cut at about 12,000 characters:
+  pipe long output through `head`, `tail` or `grep`, or write it to a file.
 - Test your own code in throwaway containers (`docker run --rm ...`) or here.
   Name anything you start `tmp-...` and remove it when done.
 - Never delete or overwrite anything under `/mnt/data` or `/srv/appdata`

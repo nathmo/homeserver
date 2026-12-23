@@ -9,10 +9,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && echo 'agent ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/agent \
     && python3 -m venv /opt/open-terminal \
     && /opt/open-terminal/bin/pip install --no-cache-dir open-terminal==0.19.4
-COPY entrypoint.sh sandbox-reset /usr/local/bin/
+COPY entrypoint.sh sandbox-reset open-terminal-capped /usr/local/bin/
 COPY ssh_config /etc/ssh/ssh_config.d/homelab.conf
 COPY --chown=agent:agent README.md /home/agent/README.md
-RUN chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/sandbox-reset
+RUN chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/sandbox-reset /usr/local/bin/open-terminal-capped
 ENV OPEN_TERMINAL_ENABLE_DESKTOP=false OPEN_TERMINAL_ENABLE_BROWSER=false
 USER agent
 WORKDIR /home/agent
