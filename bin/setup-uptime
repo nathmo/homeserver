@@ -88,6 +88,13 @@ const GROUPS = {
     web("Open WebUI", "ai", "/health"),
     web("SearXNG", "search", "/healthz"),
   ],
+  Security: [
+    web("ARTEX", "artex", "/api/health"),
+    ctr("ARTEX runner", "artex-runner"),
+    ctr("ARTEX database", "artex-db"),
+    web("BBOT scans", "osint", "/health"),
+    ctr("BBOT", "bbot"),
+  ],
   Home: [
     web("Home Assistant", "ha"),
     web("ESPHome", "esphome"),

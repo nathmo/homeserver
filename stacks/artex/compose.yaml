@@ -1,0 +1,149 @@
+# ARTEX: LLM-driven penetration testing (github.com/BaaRai/ARTEX, AGPL-3.0).
+# A planner splits a goal into steps; workers run real tools (nmap, curl,
+# Python...) in a throwaway container per task, and every finding is tied to
+# the HTTP traffic that proves it. Only against systems you own or may test.
+# Based on upstream docker-compose.ghcr.yml v0.7.2; see README.md.
+#
+# THE RUNNER HOLDS THE HOST'S DOCKER SOCKET (root on nautilus): it is what
+# starts the task containers. Hardened upstream (no capabilities but CHOWN,
+# no-new-privileges, no keys), but treat this stack like stacks/sandbox.
+name: artex
+x-images:
+  # Started by the runner per task, never by compose: artex-images pulls them.
+  worker: &worker-image ghcr.io/baarai/artex-worker:0.7.2
+  egress: &egress-image ghcr.io/baarai/artex-egress-proxy:0.7.2
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+networks:
+  proxy: { external: true }
+  llm: { external: true }          # Ollama
+  internal: {}                     # panel <-> database
+  runner-net: { internal: true }   # panel <-> runner, nothing else
+  # Task containers' egress proxies sit here (the runner attaches them).
+  egress: { name: artex-egress }
+  # Task egress proxies -> the panel's recording proxy (:8788), no internet.
+  capture: { name: artex-capture, internal: true }
+services:
+  artex-db:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    container_name: artex-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: artex
+      POSTGRES_PASSWORD: ${ARTEX_DB_PASSWORD}
+      POSTGRES_DB: artex
+    # Upstream tuning for sustained traffic capture.
+    command: [postgres, -c, checkpoint_timeout=15min, -c, max_wal_size=4GB, -c, checkpoint_completion_target=0.9, -c, wal_compression=on]
+    volumes:
+      - /srv/appdata/artex/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U artex -d artex"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+    networks: [internal]
+    labels: { homelab.pgdump: "true" }
+
+  artex:
+    image: ghcr.io/baarai/artex:0.7.2
+    container_name: artex
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      artex-db: { condition: service_healthy }
+      artex-runner: { condition: service_healthy }
+    environment:
+      ARTEX_PG_HOST: artex-db
+      ARTEX_PG_PORT: "5432"
+      ARTEX_PG_USER: artex
+      ARTEX_PG_PASSWORD: ${ARTEX_DB_PASSWORD}
+      ARTEX_PG_DBNAME: artex
+      ARTEX_PG_SSLMODE: disable
+      ARTEX_JWT_KEY_DIR: /app/keys
+      # Empty = keys/secret.key, generated at first start. It encrypts the
+      # secrets in the database (LLM keys...): back up keys/ with the dump.
+      ARTEX_SECRET_KEY: ${ARTEX_SECRET_KEY:-}
+      # LLM providers are set in the UI (System > LLM). Ollama is reachable as
+      # http://ollama:11434/v1; private addresses must be listed here.
+      ARTEX_LLM_PRIVATE_ENDPOINTS: ollama:11434
+      ARTEX_TRUSTED_PROXIES: ${ARTEX_TRUSTED_PROXIES:-}
+      ARTEX_UPDATE_CHECK: "0"            # Diun watches the image
+      ARTEX_NOISE_PROFILE: ${ARTEX_NOISE_PROFILE:-}
+      ARTEX_TASK_BUDGET_TOKENS: ${ARTEX_TASK_BUDGET_TOKENS:-}
+      ARTEX_SANDBOX: required
+      ARTEX_RUNNER_URL: http://artex-runner:8789
+      ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN}
+    volumes:
+      - /srv/appdata/artex/data:/app/data
+      - /srv/appdata/artex/keys:/app/keys
+    logging: *logging
+    networks: [proxy, llm, internal, runner-net, capture]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.artex.rule: Host(`artex.${DOMAIN}`)
+      traefik.http.services.artex.loadbalancer.server.port: "8787"
+
+  artex-runner:
+    image: ghcr.io/baarai/artex-runner:0.7.2
+    container_name: artex-runner
+    restart: unless-stopped
+    depends_on:
+      artex-images: { condition: service_completed_successfully }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN]    # hands each task's folders to the worker user
+    environment:
+      DOCKER_SOCK: /var/run/docker.sock
+      ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN}
+      ARTEX_WORKER_IMAGE: *worker-image
+      ARTEX_EGRESS_PROXY_IMAGE: *egress-image
+      # Task folders are bind-mounted into the workers: the runner needs their host paths.
+      ARTEX_WORKSPACE_ROOT: /app/data/tasks
+      ARTEX_HOST_WORKSPACE_ROOT: /srv/appdata/artex/data/tasks
+      ARTEX_AUDIT_ROOT: /app/data/egress-audit
+      ARTEX_HOST_AUDIT_ROOT: /srv/appdata/artex/data/egress-audit
+      ARTEX_HOST_KEYS_ROOT: /srv/appdata/artex/keys   # only to refuse binds into it; not mounted here
+      ARTEX_TASK_NET_PREFIX: artex-task-
+      ARTEX_EGRESS_NET: artex-egress
+      ARTEX_CAPTURE_NET: artex-capture
+      ARTEX_CAPTURE_UPSTREAM: artex:8788
+      ARTEX_WORKER_MEMORY_MIB: ${ARTEX_WORKER_MEMORY_MIB:-4096}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /srv/appdata/artex/data/tasks:/app/data/tasks
+      - /srv/appdata/artex/data/egress-audit:/app/data/egress-audit
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -H \"Authorization: Bearer $$ARTEX_RUNNER_TOKEN\" http://127.0.0.1:8789/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+    networks: [runner-net]
+
+  artex-images:
+    # One-shot, at every deploy: pulls the per-task images. The runner never
+    # pulls them, and Portainer only pulls images of services it starts, so
+    # without this the first task fails with "No such image".
+    image: ghcr.io/baarai/artex-runner:0.7.2   # has sh and curl
+    container_name: artex-images
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      WORKER_IMAGE: *worker-image
+      EGRESS_IMAGE: *egress-image
+    entrypoint:
+      - sh
+      - -c
+      - |
+        for img in $$WORKER_IMAGE $$EGRESS_IMAGE; do
+          out=$$(curl -fsS --unix-socket /var/run/docker.sock -X POST "http://docker/images/create?fromImage=$$img") || exit 1
+          case $$out in *'"error"'*) echo "$$out" | tail -n 3 >&2; exit 1 ;; esac
+          echo "pulled $$img"
+        done
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [egress]   # needs none; being on it makes compose create artex-egress

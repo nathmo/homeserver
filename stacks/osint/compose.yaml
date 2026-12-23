@@ -1,0 +1,53 @@
+# OSINT: BBOT, the recursive recon scanner (subdomains, emails, web, cloud), and
+# a read-only File Browser on its scan results. BBOT has no web UI: scans run
+# from a shell on nautilus with bin/bbot (see README.md).
+name: osint
+networks:
+  proxy: { external: true }
+services:
+  bbot:
+    image: blacklanternsecurity/bbot:3.1.1
+    container_name: bbot
+    restart: unless-stopped
+    init: true
+    # The image's entrypoint is bbot itself: idle instead, scans run with docker exec.
+    entrypoint: ["sleep", "infinity"]
+    environment:
+      TZ: ${TZ}
+    volumes:
+      # Module tools, wordlists and caches it installs on first use (runs as root).
+      - /srv/appdata/osint/bbot:/root/.bbot
+      # One folder per scan; BBOT keeps the 20 newest (keep_scans).
+      - /srv/appdata/osint/scans:/root/.bbot/scans
+      # bbot.yml and secrets.yml (API keys), created on the first scan.
+      - /srv/appdata/osint/config:/root/.config/bbot
+    cpus: ${BBOT_CPUS:-4}
+    mem_limit: ${BBOT_RAM:-8g}
+
+  bbot-files:
+    # Scan results in the browser: subdomains.txt, emails.txt, asset_inventory.csv, output.json...
+    image: filebrowser/filebrowser:v2.63.23
+    container_name: bbot-files
+    restart: unless-stopped
+    user: 1000:1000
+    # Login admin / OSINT_FILES_PASSWORD (Portainer variable; bin/creds osint), applied at every start.
+    environment:
+      FB_PASSWORD: ${OSINT_FILES_PASSWORD}
+    entrypoint:
+      - tini
+      - --
+      - sh
+      - -c
+      - |
+        DB=/database/filebrowser.db
+        if [ -f $$DB ]; then filebrowser users update admin -p "$$FB_PASSWORD" -d $$DB >/dev/null
+        else filebrowser config init -d $$DB >/dev/null && filebrowser users add admin "$$FB_PASSWORD" --perm.admin -d $$DB >/dev/null; fi
+        exec /init.sh --root /srv --database $$DB --address 0.0.0.0 --port 80
+    volumes:
+      - /srv/appdata/osint/scans:/srv:ro
+      - /srv/appdata/osint/filebrowser:/database
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.osint.rule: Host(`osint.${DOMAIN}`)
+      traefik.http.services.osint.loadbalancer.server.port: "80"

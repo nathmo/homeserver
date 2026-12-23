@@ -28,12 +28,13 @@ row "Scan inbox FTP"  "ftp://$(val documents LAN_IP):21" scanner "$(val document
 row "ArchiveBox"      "https://archive.$D"         admin  "$(val archive ARCHIVEBOX_ADMIN_PASSWORD)"
 row "Pi-hole"         "https://pihole.$D"          "-"    "$(val infra PIHOLE_PASSWORD)"
 row "Traefik"         "https://traefik.$D"         admin  "$(val infra TRAEFIK_DASHBOARD_PASSWORD)"
-row "LLM sandbox"     "http://sandbox:8000 (Open WebUI)" "API key" "$(val sandbox SANDBOX_API_KEY)"
+row "BBOT scans"      "https://osint.$D"           admin  "$(val osint OSINT_FILES_PASSWORD)"
+row "LLM sandbox"    "http://sandbox:8000 (Open WebUI)" "API key" "$(val sandbox SANDBOX_API_KEY)"
 row "Vaultwarden adm" "https://vault.$D/admin"     token  "$(val personal VAULTWARDEN_ADMIN_TOKEN)"
 [[ -z $f ]] && cat <<TXT
 
 Your own accounts (keep them in Vaultwarden): Jellyfin (also Seerr), Immich,
-Open WebUI, Navidrome, Aurral, Paperless, Karakeep, Uptime Kuma, Syncthing,
+Open WebUI, ARTEX, Navidrome, Aurral, Paperless, Karakeep, Uptime Kuma, Syncthing,
 Home Assistant, Portainer, Matrix/Element, Vaultwarden itself.
 TXT
 exit 0

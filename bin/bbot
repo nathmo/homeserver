@@ -1,0 +1,6 @@
+#!/bin/sh
+# Usage: bin/bbot <bbot arguments>     e.g. bin/bbot -t example.com -p subdomain-enum -rf passive
+# Runs BBOT in the osint stack's container. Results: https://osint.home.aperture.blue
+# (stacks/osint/README.md). Ctrl-C stops the scan; what it found so far is kept.
+t=; [ -t 0 ] && t=-t
+exec docker exec -i $t bbot bbot "$@"

@@ -50,6 +50,10 @@
     - Open WebUI:     { href: https://ai.home.aperture.blue, icon: open-webui.svg, description: "ai.home.aperture.blue", server: local, container: open-webui }
     - SearXNG:        { href: https://search.home.aperture.blue, icon: searxng.svg, description: "search.home.aperture.blue", server: local, container: searxng }
 
+- Security:
+    - ARTEX:          { href: https://artex.home.aperture.blue, icon: mdi-shield-bug, description: "artex.home.aperture.blue", server: local, container: artex }
+    - BBOT scans:     { href: https://osint.home.aperture.blue, icon: mdi-radar, description: "osint.home.aperture.blue · bin/bbot", server: local, container: bbot-files }
+
 - Home:
     - Home Assistant: { href: https://ha.home.aperture.blue, icon: home-assistant.svg, description: "ha.home.aperture.blue", server: local, container: homeassistant }
     - ESPHome:        { href: https://esphome.home.aperture.blue, icon: esphome.svg, description: "esphome.home.aperture.blue", server: local, container: esphome }
@@ -68,6 +72,8 @@
 
 - Background:
     - Sandbox:        { icon: mdi-flask, description: "LLM workbench", server: local, container: sandbox }
+    - BBOT:           { icon: mdi-radar, description: "OSINT scanner", server: local, container: bbot }
+    - ARTEX runner:   { icon: mdi-docker, description: "Pentest task containers", server: local, container: artex-runner }
     - Ollama:         { icon: ollama.svg, description: "LLM, GPU", server: local, container: ollama }
     - Whisper:        { icon: mdi-microphone, description: "Speech to text", server: local, container: whisper }
     - Piper:          { icon: mdi-account-voice, description: "Text to speech", server: local, container: piper }
