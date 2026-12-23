@@ -34,6 +34,7 @@
     - Radicale:       { href: https://dav.home.aperture.blue, icon: radicale.svg, description: "dav.home.aperture.blue", server: local, container: radicale }
     - ArchiveBox:     { href: https://archive.home.aperture.blue, icon: archivebox.svg, description: "archive.home.aperture.blue", server: local, container: archivebox }
     - Karakeep:       { href: https://keep.home.aperture.blue, icon: karakeep.svg, description: "keep.home.aperture.blue", server: local, container: karakeep }
+    - Kiwix:          { href: https://wiki.home.aperture.blue, icon: kiwix.svg, description: "wiki.home.aperture.blue", server: local, container: kiwix }
 
 - Messages:
     - Element:        { href: https://chat.home.aperture.blue, icon: element.svg, description: "chat.home.aperture.blue", server: local, container: element }
@@ -66,6 +67,7 @@
     - Disk health:    { href: https://disks.home.aperture.blue, icon: scrutiny.svg, description: "disks.home.aperture.blue", server: local, container: scrutiny, widget: { type: scrutiny, url: http://scrutiny:8080 } }
 
 - Background:
+    - Sandbox:        { icon: mdi-flask, description: "LLM workbench", server: local, container: sandbox }
     - Ollama:         { icon: ollama.svg, description: "LLM, GPU", server: local, container: ollama }
     - Whisper:        { icon: mdi-microphone, description: "Speech to text", server: local, container: whisper }
     - Piper:          { icon: mdi-account-voice, description: "Text to speech", server: local, container: piper }

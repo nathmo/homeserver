@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Throw this container away and start again from the image: installed
+# packages, the home folder, everything goes, except ~/.ssh. Portainer does
+# the work (the container cannot survive recreating itself), so the session
+# drops and the tool is back about 20 s later.
+#   sandbox-reset           recreate from the current image
+#   sandbox-reset --pull    not for this image (built locally); rebuild it by redeploying the stack
+set -euo pipefail
+: "${PORTAINER_TOKEN:?PORTAINER_TOKEN is not set: bin/set-secret sandbox PORTAINER_TOKEN}"
+api() { curl -fsSk -H "X-API-Key: $PORTAINER_TOKEN" -H "Content-Type: application/json" "$@"; }
+EP=$(api "$PORTAINER_URL/api/endpoints" | jq -r '[.[] | select(.Type==1)][0].Id')
+ID=$(docker inspect -f '{{.Id}}' "$(hostname)")
+echo "sandbox: resetting, this session ends now"
+api -X POST "$PORTAINER_URL/api/docker/$EP/containers/$ID/recreate" -d '{"PullImage":false}' >/dev/null

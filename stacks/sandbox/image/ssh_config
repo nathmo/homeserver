@@ -1,0 +1,5 @@
+Host nautilus
+    HostName nautilus
+    User nemo
+Host *
+    StrictHostKeyChecking accept-new

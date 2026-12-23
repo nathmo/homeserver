@@ -6,6 +6,7 @@ networks:
   proxy: { external: true }
   internal: {}
   llm: { external: true }
+  sandbox: { external: true }   # to the LLM's workbench (stacks/sandbox)
 services:
   ollama:
     image: ollama/ollama:0.40.25
@@ -45,7 +46,7 @@ services:
       DO_NOT_TRACK: "true"
     volumes:
       - /srv/appdata/ai/open-webui:/app/backend/data
-    networks: [proxy, internal]
+    networks: [proxy, internal, sandbox]
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy

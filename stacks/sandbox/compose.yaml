@@ -1,0 +1,38 @@
+# Workbench for the LLM: a Debian container where Open WebUI's models can
+# clone repos, install packages, run code, and manage nautilus: the host's
+# Docker (every container), SSH to the machines that accept its key, and
+# Portainer. See README.md. THIS IS NOT A SANDBOX: whoever drives it has the
+# same power over nautilus as you.
+name: sandbox
+networks:
+  sandbox: { external: true }   # shared with open-webui only (bin/networks)
+services:
+  sandbox:
+    build: ./image
+    image: homelab/sandbox:local
+    container_name: sandbox
+    hostname: sandbox
+    restart: unless-stopped
+    init: true
+    environment:
+      OPEN_TERMINAL_API_KEY: ${SANDBOX_API_KEY}
+      PORTAINER_URL: https://${LAN_IP}:9443
+      PORTAINER_TOKEN: ${PORTAINER_TOKEN:-}     # for sandbox-reset and stack deploys
+      TZ: ${TZ}
+    volumes:
+      # The only thing that survives a reset: its SSH key and known_hosts.
+      - /srv/appdata/sandbox/ssh:/home/agent/.ssh
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The Obsidian vault (tank/notes: synced to PC and phone, hourly snapshots).
+      - /mnt/data/notes:/home/agent/notes
+    group_add: ["${DOCKER_GID:-113}"]           # host's docker group: stat -c %g /var/run/docker.sock
+    extra_hosts: ["nautilus:${LAN_IP}"]
+    cpus: ${SANDBOX_CPUS:-6}
+    mem_limit: ${SANDBOX_RAM:-16g}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [sandbox]

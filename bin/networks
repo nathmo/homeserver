@@ -4,6 +4,7 @@
 #   proxy-jellyfin  apps shared through wg-jellyfin (kept apart from the rest)
 #   proxy-immich    apps shared through wg-immich
 #   llm             reach Ollama from other stacks (Karakeep, paperless-gpt)
-for n in proxy proxy-jellyfin proxy-immich llm; do
+#   sandbox         Open WebUI -> the LLM's workbench container, nothing else on it
+for n in proxy proxy-jellyfin proxy-immich llm sandbox; do
   docker network inspect "$n" >/dev/null 2>&1 || docker network create "$n" >/dev/null && echo "network $n ok"
 done
