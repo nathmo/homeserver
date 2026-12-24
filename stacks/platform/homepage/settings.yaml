@@ -9,10 +9,10 @@ layout:
   Immich: { style: row, columns: 3 }
   Minecraft: { style: row, columns: 4 }
   Music: { style: row, columns: 2 }
-  Files: { style: row, columns: 5 }
+  Files: { style: row, columns: 4 }
   Messages: { style: row, columns: 3 }
-  AI: { style: row, columns: 2 }
+  Search: { style: row, columns: 3 }
   Home: { style: row, columns: 2 }
-  Personal: { style: row, columns: 2 }
+  Quant finance: { style: row, columns: 3 }
   Admin: { style: row, columns: 3 }
   Background: { style: row, columns: 3 }

@@ -34,7 +34,8 @@
     - Radicale:       { href: https://dav.home.aperture.blue, icon: radicale.svg, description: "dav.home.aperture.blue", server: local, container: radicale }
     - ArchiveBox:     { href: https://archive.home.aperture.blue, icon: archivebox.svg, description: "archive.home.aperture.blue", server: local, container: archivebox }
     - Karakeep:       { href: https://keep.home.aperture.blue, icon: karakeep.svg, description: "keep.home.aperture.blue", server: local, container: karakeep }
-    - Kiwix:          { href: https://wiki.home.aperture.blue, icon: kiwix.svg, description: "wiki.home.aperture.blue", server: local, container: kiwix }
+    - Vaultwarden:    { href: https://vault.home.aperture.blue, icon: vaultwarden.svg, description: "vault.home.aperture.blue", server: local, container: vaultwarden }
+    - ntfy:           { href: https://ntfy.home.aperture.blue, icon: ntfy.svg, description: "ntfy.home.aperture.blue", server: local, container: ntfy }
 
 - Messages:
     - Element:        { href: https://chat.home.aperture.blue, icon: element.svg, description: "chat.home.aperture.blue", server: local, container: element }
@@ -46,9 +47,10 @@
     - Slack:          { icon: slack.svg, description: "@slackbot:aperture.blue", server: local, container: mautrix-slack }
     - Discord:        { icon: discord.svg, description: "@discordbot:aperture.blue", server: local, container: mautrix-discord }
 
-- AI:
+- Search:
     - Open WebUI:     { href: https://ai.home.aperture.blue, icon: open-webui.svg, description: "ai.home.aperture.blue", server: local, container: open-webui }
     - SearXNG:        { href: https://search.home.aperture.blue, icon: searxng.svg, description: "search.home.aperture.blue", server: local, container: searxng }
+    - Kiwix:          { href: https://wiki.home.aperture.blue, icon: kiwix.svg, description: "wiki.home.aperture.blue", server: local, container: kiwix }
 
 - Security:
     - ARTEX:          { href: https://artex.home.aperture.blue, icon: mdi-shield-bug, description: "artex.home.aperture.blue", server: local, container: artex }
@@ -59,11 +61,10 @@
     - Home Assistant: { href: https://ha.home.aperture.blue, icon: home-assistant.svg, description: "ha.home.aperture.blue", server: local, container: homeassistant }
     - ESPHome:        { href: https://esphome.home.aperture.blue, icon: esphome.svg, description: "esphome.home.aperture.blue", server: local, container: esphome }
 
-- Personal:
-    - Vaultwarden:    { href: https://vault.home.aperture.blue, icon: vaultwarden.svg, description: "vault.home.aperture.blue", server: local, container: vaultwarden }
-    - ntfy:           { href: https://ntfy.home.aperture.blue, icon: ntfy.svg, description: "ntfy.home.aperture.blue", server: local, container: ntfy }
-    - quantlab:       { href: https://quant.home.aperture.blue, icon: mdi-chart-line, description: "quant.home.aperture.blue", server: local, container: quantlab-reports }
-    - quantlab charts: { href: https://quant-charts.home.aperture.blue, icon: grafana.svg, description: "quant-charts.home.aperture.blue", server: local, container: quantlab-grafana }
+- Quant finance:
+    - Reports:        { href: https://quant.home.aperture.blue, icon: mdi-chart-line, description: "quant.home.aperture.blue", server: local, container: quantlab-reports }
+    - Charts:         { href: https://quant-charts.home.aperture.blue, icon: grafana.svg, description: "quant-charts.home.aperture.blue", server: local, container: quantlab-grafana }
+    - Jobs:           { icon: mdi-chart-timeline-variant, description: "Paper trading jobs", server: local, container: quantlab }
 
 - Admin:
     - Portainer:      { href: https://portainer.home.aperture.blue, icon: portainer.svg, description: "portainer.home.aperture.blue", server: local, container: portainer }
@@ -75,7 +76,6 @@
 
 - Background:
     - Sandbox:        { icon: mdi-flask, description: "LLM workbench", server: local, container: sandbox }
-    - quantlab:       { icon: mdi-chart-timeline-variant, description: "Paper trading jobs", server: local, container: quantlab }
     - BBOT:           { icon: mdi-radar, description: "OSINT scanner", server: local, container: bbot }
     - ARTEX runner:   { icon: mdi-docker, description: "Pentest task containers", server: local, container: artex-runner }
     - Ollama:         { icon: ollama.svg, description: "LLM, GPU", server: local, container: ollama }
