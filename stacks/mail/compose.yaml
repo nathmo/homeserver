@@ -1,8 +1,42 @@
-# Mail archive: read-only IMAP copy of each person's mailbox into
-# tank/mail/<person> (Maildir), every 30 min. Configs are per person and
-# outside git: /srv/appdata/mail/<person>.mbsyncrc (template: mail/mbsyncrc.example).
+# Mail on tank/mail:
+# - dovecot: IMAP server for the mail you keep yourself (Thunderbird's old "local
+#   folders"), shared by every computer: imap.<domain>:993, TLS by Traefik.
+#   Maildir in tank/mail/imap/<user>, users listed in dovecot/users.
+# - mbsync: read-only IMAP copy of each person's mailbox into
+#   tank/mail/<person> (Maildir), every 30 min. Configs are per person and
+#   outside git: /srv/appdata/mail/<person>.mbsyncrc (template: mail/mbsyncrc.example).
+#   With no config it just sleeps.
 name: mail
+
+networks:
+  proxy: { external: true }
+
 services:
+  dovecot:
+    image: dovecot/dovecot:2.4.5
+    container_name: dovecot
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      TZ: ${TZ}
+      USER_PASSWORD: ${MAIL_IMAP_PASSWORD}
+    volumes:
+      - /mnt/data/mail/imap:/srv/vmail
+      - /srv/homelab/stacks/mail/dovecot/auth.conf:/etc/dovecot/conf.d/auth.conf:ro
+      - /srv/homelab/stacks/mail/dovecot/local.conf:/etc/dovecot/conf.d/zz-local.conf:ro
+      - /srv/homelab/stacks/mail/dovecot/users:/etc/dovecot/users:ro
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.tcp.routers.imap.rule: HostSNI(`imap.${DOMAIN}`)
+      traefik.tcp.routers.imap.entrypoints: imaps
+      traefik.tcp.routers.imap.tls: "true"
+      # the existing wildcard, so no imap.<domain> name shows up in certificate logs
+      traefik.tcp.routers.imap.tls.certresolver: le
+      traefik.tcp.routers.imap.tls.domains[0].main: ${DOMAIN}
+      traefik.tcp.routers.imap.tls.domains[0].sans: "*.${DOMAIN}"
+      traefik.tcp.services.imap.loadbalancer.server.port: "31143"
+
   mbsync:
     image: alpine:3.22
     container_name: mbsync

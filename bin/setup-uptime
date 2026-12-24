@@ -68,6 +68,7 @@ const GROUPS = {
     ctr("Tika", "tika"),
     ctr("Gotenberg", "gotenberg"),
     web("Radicale", "dav"),
+    ctr("Dovecot (IMAP)", "dovecot"),
     web("ArchiveBox", "archive", "/health/"),
     web("Karakeep", "keep", "/api/health"),
     ctr("Karakeep browser", "karakeep-chrome"),

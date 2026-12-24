@@ -52,7 +52,7 @@ stacks/<name>/        one Compose project per service group
 | `tank/sync` | other Syncthing folders | per folder | yes |
 | `tank/appdata` | nightly copy of app data + DB dumps | no | yes |
 | `tank/games` | Minecraft worlds | no | yes |
-| `tank/mail` | mail archive (Maildir) | no | yes |
+| `tank/mail` | mail archive + IMAP folders (Maildir) | no | yes |
 | `tank/archive` | saved web pages | no | yes |
 | `tank/media` | films, series, downloads | no | no |
 | `tank/kiwix` | offline Wikipedia | no | no |

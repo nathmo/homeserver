@@ -39,6 +39,7 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
+      - --entrypoints.imaps.address=:993    # IMAP over TLS (mail stack's Dovecot, tcp router)
       - --entrypoints.websecure.http.tls=true
       # Let's Encrypt wildcard *.home.aperture.blue by DNS-01 through OVH's API:
       # no inbound port; only the wildcard shows up in public certificate logs.
@@ -64,6 +65,7 @@ services:
     ports:
       - "${LAN_IP}:80:80"
       - "${LAN_IP}:443:443"
+      - "${LAN_IP}:993:993"
     volumes:
       - /srv/homelab/stacks/infra/traefik/dynamic:/etc/traefik/dynamic:ro
       - /srv/appdata/infra/acme:/acme
