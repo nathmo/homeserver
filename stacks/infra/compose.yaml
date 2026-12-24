@@ -115,6 +115,7 @@ services:
       - --version=v3
       - --source=/acme/friends-${ACME_STORAGE}
       - --dest=/certs
+      - --clean=false   # default deletes and recreates the folders: running proxies keep the deleted ones mounted and lose HTTPS
       - --domain-subdir
       - --crt-name=cert
       - --crt-ext=.pem
