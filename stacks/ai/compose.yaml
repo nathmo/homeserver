@@ -39,6 +39,7 @@ services:
       WEBUI_URL: https://ai.${DOMAIN}
       ENABLE_SIGNUP: "true"
       DEFAULT_USER_ROLE: pending
+      ENABLE_API_KEYS: "true"   # off by default; quantlab calls the API with a key (Settings > Account)
       ENABLE_WEB_SEARCH: "true"
       WEB_SEARCH_ENGINE: searxng
       SEARXNG_QUERY_URL: http://searxng:8080/search?q=<query>
