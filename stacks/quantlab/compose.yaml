@@ -1,0 +1,65 @@
+# quantlab: daily market data collection and paper trading (no real orders), with
+# an LLM that only writes research proposals. Code: github.com/nathmo/PortfolioFinance.
+# Reports at quant.<domain>. First deploy and daily commands: README.md.
+name: quantlab
+networks:
+  proxy: { external: true }   # Traefik, and where open-webui, searxng and ntfy are
+  llm: { external: true }     # Ollama
+services:
+  quantlab:
+    # No published image: built on nautilus from the public repo's master. A
+    # redeploy (bin/portainer-deploy quantlab) rebuilds it, so that is also how
+    # a new quantlab version arrives. Nothing pulls on its own.
+    build:
+      context: https://github.com/nathmo/PortfolioFinance.git#master
+      dockerfile: docker/Dockerfile
+    image: homelab/quantlab:local
+    container_name: quantlab
+    restart: unless-stopped
+    init: true
+    user: 1000:1000
+    security_opt: [no-new-privileges:true]
+    # The image's command: supercronic on docker/crontab (tick Mon-Fri 23:30).
+    environment:
+      TZ: ${TZ}
+      DOMAIN: ${DOMAIN}                 # link in the weekly ntfy message
+      QUANTLAB_LLM_PROVIDER: ${QUANTLAB_LLM_PROVIDER:-ollama}   # ollama | openwebui
+      QUANTLAB_LLM_MODEL: ${QUANTLAB_LLM_MODEL:-}               # empty = qwen3:14b on ollama
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://ollama:11434}
+      OPENWEBUI_URL: ${OPENWEBUI_URL:-http://open-webui:8080}
+      OPENWEBUI_API_KEY: ${OPENWEBUI_API_KEY:-}
+      SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}          # web search for the weekly scout
+      QUANTLAB_NTFY_URL: ${QUANTLAB_NTFY_URL:-http://ntfy/quantlab}
+      FRED_API_KEY: ${FRED_API_KEY:-}
+    volumes:
+      - /srv/appdata/quantlab/data:/data         # market + alt data, LLM call counter
+      - /srv/appdata/quantlab/reports:/reports
+      - /srv/appdata/quantlab/paper:/paper       # paper ledgers: the experiment, irreplaceable
+    cpus: ${QUANTLAB_CPUS:-4}
+    mem_limit: ${QUANTLAB_RAM:-8g}
+    # Unhealthy when a weekday passed without any new ledger entry. The long
+    # start period covers a fresh install that has not ticked yet.
+    healthcheck:
+      test: ["CMD", "sh", "-c", "python -m quantlab paper status >/dev/null 2>&1 && python /app/docker/healthcheck.py"]
+      interval: 1h
+      timeout: 120s
+      retries: 2
+      start_period: 80h
+    networks: [proxy, llm]
+
+  # Browse the reports. Read-only mount, so it cannot touch quantlab's state.
+  quantlab-reports:
+    image: nginx:1.30.9-alpine
+    container_name: quantlab-reports
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - /srv/appdata/quantlab/reports:/usr/share/nginx/html:ro
+      - /srv/homelab/stacks/quantlab/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    cpus: 1
+    mem_limit: 128m
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.quantlab.rule: Host(`quant.${DOMAIN}`)
+      traefik.http.services.quantlab.loadbalancer.server.port: "80"

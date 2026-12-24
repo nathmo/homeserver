@@ -62,6 +62,7 @@
 - Personal:
     - Vaultwarden:    { href: https://vault.home.aperture.blue, icon: vaultwarden.svg, description: "vault.home.aperture.blue", server: local, container: vaultwarden }
     - ntfy:           { href: https://ntfy.home.aperture.blue, icon: ntfy.svg, description: "ntfy.home.aperture.blue", server: local, container: ntfy }
+    - quantlab:       { href: https://quant.home.aperture.blue, icon: mdi-chart-line, description: "quant.home.aperture.blue", server: local, container: quantlab-reports }
 
 - Admin:
     - Portainer:      { href: https://portainer.home.aperture.blue, icon: portainer.svg, description: "portainer.home.aperture.blue", server: local, container: portainer }
@@ -73,6 +74,7 @@
 
 - Background:
     - Sandbox:        { icon: mdi-flask, description: "LLM workbench", server: local, container: sandbox }
+    - quantlab:       { icon: mdi-chart-timeline-variant, description: "Paper trading jobs", server: local, container: quantlab }
     - BBOT:           { icon: mdi-radar, description: "OSINT scanner", server: local, container: bbot }
     - ARTEX runner:   { icon: mdi-docker, description: "Pentest task containers", server: local, container: artex-runner }
     - Ollama:         { icon: ollama.svg, description: "LLM, GPU", server: local, container: ollama }

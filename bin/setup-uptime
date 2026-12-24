@@ -104,6 +104,7 @@ const GROUPS = {
   Personal: [
     web("Vaultwarden", "vault", "/alive"),
     web("ntfy", "ntfy", "/v1/health"),
+    web("quantlab reports", "quant"),
   ],
   Admin: [
     web("Homepage", "home"),
@@ -119,6 +120,7 @@ const GROUPS = {
   ],
   Background: [
     ctr("Ollama", "ollama"),
+    ctr("quantlab", "quantlab"),
     ctr("Whisper", "whisper"),
     ctr("Piper", "piper"),
     ctr("openWakeWord", "openwakeword"),
