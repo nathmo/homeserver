@@ -81,7 +81,9 @@ services:
     restart: unless-stopped
     networks: [internal]
   gotenberg:
-    image: gotenberg/gotenberg:9.12.0
+    # Stay on 8.x: paperless 3.5.1 sends the form field "pdfa", which Gotenberg 9 rejects (renamed "nativePdfa"),
+    # so every Office file (docx/xlsx/odt) failed to convert. Move to 9 only once paperless speaks its API.
+    image: gotenberg/gotenberg:8.40.0
     container_name: gotenberg
     restart: unless-stopped
     command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*"]
