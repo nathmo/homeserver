@@ -1,0 +1,12 @@
+# Loads every dashboard JSON in this folder. The files in git are the source:
+# a dashboard changed in the UI cannot be saved over them. To keep a change,
+# export the JSON (Share > Export) into this folder and commit it.
+apiVersion: 1
+providers:
+  - name: quantlab
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/provisioning/dashboards

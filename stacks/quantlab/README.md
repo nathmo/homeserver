@@ -4,16 +4,18 @@
 runs paper-trading books every weekday at 23:30 Zurich. **No real orders.** An
 LLM writes research proposals (weekly data-source scout, monthly strategy
 ideas) and never trades. Reports: https://quant.home.aperture.blue (no login,
-home network only). Failed jobs and the weekly report arrive on the ntfy topic
-`quantlab`.
+home network only). Charts: https://quant-charts.home.aperture.blue. Failed jobs
+and the weekly report arrive on the ntfy topic `quantlab`.
 
 | Service | Does |
 | --- | --- |
 | `quantlab` | scheduler (`docker/crontab` in the quantlab repo) |
 | `quantlab-reports` | nginx, the reports read-only |
+| `quantlab-grafana` | Grafana, charts of the data and the paper books, read-only |
 
 State: `/srv/appdata/quantlab/{data,reports,paper}`. `paper` is the experiment
-itself and cannot be rebuilt.
+itself and cannot be rebuilt. `/srv/appdata/quantlab/grafana` holds only
+Grafana's users and the plugin, and can be deleted and recreated.
 
 It reaches Ollama on the `llm` network and Open WebUI, SearXNG and ntfy on
 `proxy`, so no other stack needs a change.
@@ -26,7 +28,7 @@ the days in between impossible to replay.
 
 ```bash
 git pull --ff-only
-bin/prepare-dirs                 # /srv/appdata/quantlab/{data,reports,paper}
+bin/prepare-dirs                 # /srv/appdata/quantlab/{data,reports,paper,grafana}
 bin/gen-secrets                  # creates stacks/quantlab/.env
 ```
 
@@ -122,6 +124,48 @@ not reached yet, oldest first. It never goes back behind a book's last tick.
   Kuma) reports it the next weekday. A market holiday can trigger that too.
 - The PC copy of `datastore/scout_registry.csv` is no longer the live one:
   approve or reject sources in `/srv/appdata/quantlab/data/scout_registry.csv`.
+
+## Charts
+
+https://quant-charts.home.aperture.blue (home network only) opens on the
+`quantlab` dashboard, without login: newest date per dataset, NAV per paper
+book, adjusted close of a ticker, rows collected per day.
+
+There is no time-series database. Grafana's DuckDB plugin
+([motherduck-duckdb-datasource](https://github.com/motherduckdb/grafana-duckdb-datasource))
+runs the SQL of each panel directly on quantlab's Parquet files:
+
+```sql
+SELECT * FROM read_parquet('/data/bars/*.parquet') LIMIT 10;                -- prices
+SELECT * FROM read_parquet('/data/altdata/wikipedia/*.parquet') LIMIT 10;   -- one alt-data source
+SELECT * FROM read_parquet('/paper/tsmom/events/*.parquet') LIMIT 10;       -- one book's ledger
+```
+
+- `data` and `paper` are mounted read-only, and DuckDB is limited to those two
+  folders, so Grafana cannot change quantlab's state.
+- The DuckDB database is in memory and holds nothing: every query reads the
+  files again, so a new tick shows up on the next refresh. Nothing to back up.
+- The data source and the dashboard are files in `grafana/provisioning/`. To
+  change the dashboard for good: log in as `admin` (`GRAFANA_ADMIN_PASSWORD` in
+  `.env`), edit, **Export > Export as JSON**, replace
+  `grafana/provisioning/dashboards/quantlab.json`, commit, and `git pull` on
+  nautilus. Grafana reloads it within a minute. Edits made only in the UI are
+  not kept.
+- `GRAFANA_ADMIN_PASSWORD` is read only when Grafana first starts. After that,
+  change the password in Grafana.
+- The plugin (pinned in `compose.yaml`) is downloaded from GitHub on the first
+  start. If the charts show "plugin not found", look at
+  `docker logs quantlab-grafana`.
+
+Adding the charts to a stack that already runs:
+
+```bash
+git pull --ff-only
+bin/prepare-dirs && bin/gen-secrets      # the grafana folder, GRAFANA_ADMIN_PASSWORD
+bin/portainer-deploy quantlab            # not around 23:30: this also rebuilds quantlab
+docker restart homepage
+bin/setup-uptime
+```
 
 ## Updating quantlab
 

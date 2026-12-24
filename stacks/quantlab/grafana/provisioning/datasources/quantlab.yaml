@@ -1,0 +1,23 @@
+# The only data source: DuckDB, running inside the Grafana plugin, reads
+# quantlab's Parquet files where they are. Nothing is imported or copied.
+#   SELECT ... FROM read_parquet('/data/bars/*.parquet')
+#   SELECT ... FROM read_parquet('/data/altdata/<source>/*.parquet')
+#   SELECT ... FROM read_parquet('/paper/<strategy>/events/*.parquet')
+apiVersion: 1
+datasources:
+  - name: quantlab
+    uid: quantlab-duckdb          # the dashboards refer to this
+    type: motherduck-duckdb-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      path: ""                    # empty = in-memory database, nothing to keep or back up
+      # DuckDB's own folder. Grafana does not pass its environment to plugins,
+      # so the plugin cannot find the data folder by itself.
+      homeDirectory: /var/lib/grafana
+      # Run once when the database opens. Anyone who can view a dashboard can
+      # also send their own SQL, so DuckDB may only read the two data folders:
+      # not Grafana's own database, and no writes, downloads or extensions.
+      # It cannot be switched back on from a query.
+      initSql: "SET allowed_directories = ['/data', '/paper']; SET enable_external_access = false;"

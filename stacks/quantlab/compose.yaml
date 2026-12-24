@@ -63,3 +63,51 @@ services:
       traefik.enable: "true"
       traefik.http.routers.quantlab.rule: Host(`quant.${DOMAIN}`)
       traefik.http.services.quantlab.loadbalancer.server.port: "80"
+
+  # Charts of the collected data. Grafana's DuckDB plugin queries the Parquet
+  # files in place (read_parquet('/data/...')), so there is no database to fill
+  # or keep in sync. Both data mounts are read-only: it cannot touch quantlab's
+  # state. Data source and dashboards come from grafana/provisioning in this repo.
+  quantlab-grafana:
+    # The -ubuntu image, not the default Alpine one: the plugin's DuckDB needs glibc.
+    image: grafana/grafana:13.4.1-ubuntu
+    container_name: quantlab-grafana
+    restart: unless-stopped
+    user: 1000:1000               # owner of /srv/appdata/quantlab, as bin/prepare-dirs creates it
+    security_opt: [no-new-privileges:true]
+    environment:
+      TZ: ${TZ}
+      GF_SERVER_ROOT_URL: https://quant-charts.${DOMAIN}
+      # Used only when Grafana first creates its database. Later: change it in the UI.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      # No login to look at the charts; editing needs the admin account.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # The plugin is not in Grafana's catalog and is unsigned: downloaded from
+      # its GitHub release on the first start (into the state folder), version pinned.
+      # _SYNC = installed before Grafana starts, so the data source finds it.
+      GF_PLUGINS_PREINSTALL_SYNC: motherduck-duckdb-datasource@0.5.0@https://github.com/motherduckdb/grafana-duckdb-datasource/releases/download/v0.5.0/motherduck-duckdb-datasource-0.5.0.zip
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: motherduck-duckdb-datasource
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/quantlab.json
+      # Nothing sent to or fetched from grafana.com.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+    volumes:
+      - /srv/appdata/quantlab/data:/data:ro
+      - /srv/appdata/quantlab/paper:/paper:ro
+      - /srv/appdata/quantlab/grafana:/var/lib/grafana   # users, settings, the plugin; no data
+      - /srv/homelab/stacks/quantlab/grafana/provisioning:/etc/grafana/provisioning:ro
+    cpus: 2
+    mem_limit: 1g
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.quantlab-charts.rule: Host(`quant-charts.${DOMAIN}`)
+      traefik.http.services.quantlab-charts.loadbalancer.server.port: "3000"

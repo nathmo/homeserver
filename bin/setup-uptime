@@ -105,6 +105,7 @@ const GROUPS = {
     web("Vaultwarden", "vault", "/alive"),
     web("ntfy", "ntfy", "/v1/health"),
     web("quantlab reports", "quant"),
+    web("quantlab charts", "quant-charts", "/api/health"),
   ],
   Admin: [
     web("Homepage", "home"),

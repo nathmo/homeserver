@@ -63,6 +63,7 @@
     - Vaultwarden:    { href: https://vault.home.aperture.blue, icon: vaultwarden.svg, description: "vault.home.aperture.blue", server: local, container: vaultwarden }
     - ntfy:           { href: https://ntfy.home.aperture.blue, icon: ntfy.svg, description: "ntfy.home.aperture.blue", server: local, container: ntfy }
     - quantlab:       { href: https://quant.home.aperture.blue, icon: mdi-chart-line, description: "quant.home.aperture.blue", server: local, container: quantlab-reports }
+    - quantlab charts: { href: https://quant-charts.home.aperture.blue, icon: grafana.svg, description: "quant-charts.home.aperture.blue", server: local, container: quantlab-grafana }
 
 - Admin:
     - Portainer:      { href: https://portainer.home.aperture.blue, icon: portainer.svg, description: "portainer.home.aperture.blue", server: local, container: portainer }

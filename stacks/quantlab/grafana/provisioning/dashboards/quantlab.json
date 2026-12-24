@@ -1,0 +1,335 @@
+{
+  "uid": "quantlab",
+  "title": "quantlab",
+  "tags": [
+    "quantlab"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "timezone": "utc",
+  "refresh": "",
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "templating": {
+    "list": [
+      {
+        "name": "ticker",
+        "label": "Ticker",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "quantlab-duckdb"
+        },
+        "query": "SELECT DISTINCT ticker FROM read_parquet('/data/bars/*.parquet', union_by_name = true) ORDER BY ticker",
+        "definition": "SELECT DISTINCT ticker FROM read_parquet('/data/bars/*.parquet', union_by_name = true) ORDER BY ticker",
+        "refresh": 1,
+        "sort": 0,
+        "regex": "",
+        "multi": true,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": [
+            "IWDA.AS"
+          ],
+          "value": [
+            "IWDA.AS"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Latest data per dataset",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "description": "Newest date in each dataset and when it was last written (UTC). age_days counts from latest_date to now: bars and paper books stop moving at weekends and on market holidays.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latest_date"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last_written"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rows"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "age_days"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 5
+                    },
+                    {
+                      "color": "red",
+                      "value": 8
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT dataset,\n       latest_date,\n       floor((epoch(now()) - epoch(latest_date)) / 86400) AS age_days,\n       last_written,\n       n AS \"rows\"\nFROM (\n  SELECT 'bars' AS dataset,\n         CAST(max(date) AS TIMESTAMP) AS latest_date,\n         CAST(max(ingested_at) AS TIMESTAMP) AS last_written,\n         CAST(count(*) AS DOUBLE) AS n\n  FROM read_parquet('/data/bars/*.parquet', union_by_name = true)\n  UNION ALL\n  SELECT 'altdata/' || parse_path(filename)[-2],\n         CAST(max(date) AS TIMESTAMP),\n         CAST(max(ingested_at) AS TIMESTAMP),\n         CAST(count(*) AS DOUBLE)\n  FROM read_parquet('/data/altdata/*/*.parquet', filename = true, union_by_name = true)\n  GROUP BY ALL\n  UNION ALL\n  SELECT 'paper/' || parse_path(filename)[-3],\n         CAST(max(date) AS TIMESTAMP),\n         max(CAST(ts AS TIMESTAMP)),\n         CAST(count(*) AS DOUBLE)\n  FROM read_parquet('/paper/*/events/*.parquet', filename = true, union_by_name = true)\n  GROUP BY ALL\n)\nORDER BY dataset"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Paper NAV per strategy",
+      "description": "The last eod_nav event of each trading day, per paper book. Paper money, no real orders.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": true
+          },
+          "displayName": "${__field.labels.strategy}",
+          "unit": "currencyEUR",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT time, strategy, nav\nFROM (\n  SELECT CAST(date AS TIMESTAMP) AS time,\n         parse_path(filename)[-3] AS strategy,\n         arg_max(CAST(json_extract_string(payload, '$.nav') AS DOUBLE), seq) AS nav\n  FROM read_parquet('/paper/*/events/*.parquet', filename = true, union_by_name = true)\n  WHERE type = 'eod_nav'\n  GROUP BY ALL\n)\nWHERE $__timeFilter(time)\nORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Adjusted close: $ticker",
+      "description": "Adjusted close in the instrument's own currency (London tickers in pence). Latest snapshot per date.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 19
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": true
+          },
+          "displayName": "${__field.labels.ticker}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time,\n       ticker,\n       arg_max(adj_close, ingested_at) AS adj_close\nFROM read_parquet('/data/bars/*.parquet', union_by_name = true)\nWHERE ticker IN (${ticker:sqlstring})\n  AND $__timeFilter(date)\nGROUP BY ALL\nORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Rows collected per day",
+      "description": "Rows written per day (UTC) and per source: the alt-data sources and the price bars. A source that has no new or changed value on a day writes nothing. Log scale, because a backfill writes far more than a normal day.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "auto",
+            "spanNulls": true,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          },
+          "displayName": "${__field.labels.source}",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT CAST(date_trunc('day', ingested_at) AS TIMESTAMP) AS time,\n       parse_path(filename)[-2] AS source,\n       CAST(count(*) AS DOUBLE) AS \"rows\"\nFROM read_parquet(['/data/altdata/*/*.parquet', '/data/bars/*.parquet'], filename = true, union_by_name = true)\nWHERE $__timeFilter(ingested_at)\nGROUP BY ALL\nORDER BY time"
+        }
+      ]
+    }
+  ]
+}
