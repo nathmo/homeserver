@@ -102,7 +102,7 @@ sudo zpool create -f -o ashift=12 \
 
 for ds in documents notes paperless inbox sync appdata games mail archive; do
   sudo zfs create tank/$ds; done
-for ds in music media kiwix photos; do
+for ds in music aurral media kiwix photos; do
   sudo zfs create -o recordsize=1M tank/$ds; done
 sudo zfs create tank/photos/archive
 sudo zfs create tank/photos/immich

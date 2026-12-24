@@ -1,4 +1,6 @@
-# Navidrome plays tank/music. Aurral finds and downloads music into it.
+# Navidrome plays tank/music (your collection) and tank/aurral (what Aurral
+# downloads, shown as the folder _aurral). Aurral reads the collection but never
+# changes it, and its downloads stay out of the Syncthing music share.
 name: music
 networks:
   proxy: { external: true }
@@ -11,29 +13,47 @@ services:
     environment:
       ND_SCANSCHEDULE: 1h
       ND_BASEURL: ""
-      ND_PLAYLISTSPATH: playlists
+      ND_PLAYLISTSPATH: playlists:_aurral/_playlists   # Aurral's flows and playlists (M3U)
     volumes:
       - /srv/appdata/music/navidrome:/data
       - /mnt/data/music:/music:ro
+      # mount point: the empty folder tank/music/_aurral
+      - /mnt/data/aurral/downloads/aurral:/music/_aurral:ro
     networks: [proxy]
     labels:
       traefik.enable: "true"
       traefik.http.routers.navidrome.rule: Host(`music.${DOMAIN}`)
       traefik.http.services.navidrome.loadbalancer.server.port: "4533"
   aurral:
-    image: ghcr.io/lklynet/aurral:3.2.0
+    image: ghcr.io/lklynet/aurral:3.5.2
     container_name: aurral
     restart: unless-stopped
     environment:
       PUID: 1000
       PGID: 1000
+      AURRAL_API_KEY: ${AURRAL_API_KEY}    # admin API access for scripts
     volumes:
       - /srv/appdata/music/aurral/config:/config
-      - /srv/appdata/music/aurral/data:/data
-      - /mnt/data/music:/music
-      - /mnt/data/inbox/music:/downloads
+      - /mnt/data/aurral:/data
+      - /mnt/data/music:/music:ro
+      - /mnt/data/media/torrents/music:/data/torrents/music:ro   # same path as in Transmission
     networks: [proxy]
     labels:
       traefik.enable: "true"
       traefik.http.routers.aurral.rule: Host(`aurral.${DOMAIN}`)
       traefik.http.services.aurral.loadbalancer.server.port: "3001"
+  transmission-bridge:
+    # Aurral only speaks qBittorrent: this translates to the Transmission in
+    # stacks/jellyfin. In Aurral: Settings > Downloads > qBittorrent,
+    # http://transmission-bridge:8080 with Transmission's login.
+    image: python:3.14-alpine
+    container_name: transmission-bridge
+    restart: unless-stopped
+    user: 1000:1000
+    read_only: true
+    cap_drop: [ALL]
+    command: ["python", "-u", "/bridge.py"]
+    volumes:
+      - /srv/homelab/stacks/music/transmission-bridge.py:/bridge.py:ro
+      - /mnt/data/media/torrents/music:/data/torrents/music:ro   # to see when files are in place
+    networks: [proxy]

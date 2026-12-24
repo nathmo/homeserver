@@ -54,6 +54,7 @@ stacks/<name>/        one Compose project per service group
 | `tank/games` | Minecraft worlds | no | yes |
 | `tank/mail` | mail archive + IMAP folders (Maildir) | no | yes |
 | `tank/archive` | saved web pages | no | yes |
+| `tank/aurral` | music downloaded by Aurral | no | no |
 | `tank/media` | films, series, downloads | no | no |
 | `tank/kiwix` | offline Wikipedia | no | no |
 
