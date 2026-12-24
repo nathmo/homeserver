@@ -143,8 +143,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if cookie:
             self.send_header("Set-Cookie", f"SID={cookie}; HttpOnly; path=/")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):    # Aurral gave up waiting
+            self.close_connection = True
 
     def do_GET(self):
         self.handle_call()
@@ -234,7 +237,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_torrents_start(self, auth, form):
         for t in self.pick(auth, form["hashes"]):
-            rpc(auth, "torrent-start", ids=[t["id"]])
+            # "now": skip the queue, where hundreds of films can be waiting
+            rpc(auth, "torrent-start-now", ids=[t["id"]])
         self.reply()
 
     def do_torrents_addTags(self, auth, form):
