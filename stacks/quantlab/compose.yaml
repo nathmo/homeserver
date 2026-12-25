@@ -31,6 +31,11 @@ services:
       SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}          # web search for the weekly scout
       QUANTLAB_NTFY_URL: ${QUANTLAB_NTFY_URL:-http://ntfy/quantlab}
       FRED_API_KEY: ${FRED_API_KEY:-}
+      # Contact address SEC EDGAR requires in the User-Agent (sec_insider source).
+      QUANTLAB_SEC_CONTACT: ${QUANTLAB_SEC_CONTACT:-}
+      # FINRA Query API credential (finra_short_* sources). Empty = source skipped.
+      FINRA_API_CLIENT_ID: ${FINRA_API_CLIENT_ID:-}
+      FINRA_API_CLIENT_SECRET: ${FINRA_API_CLIENT_SECRET:-}
     volumes:
       - /srv/appdata/quantlab/data:/data         # market + alt data, LLM call counter
       - /srv/appdata/quantlab/reports:/reports
