@@ -31,6 +31,8 @@ services:
       FRED_API_KEY: ${FRED_API_KEY:-}
       # Contact address SEC EDGAR requires in the User-Agent (sec_insider source).
       QUANTLAB_SEC_CONTACT: ${QUANTLAB_SEC_CONTACT:-}
+      # Contact for Wikimedia's User-Agent: 200 requests a minute instead of 10.
+      QUANTLAB_WIKIMEDIA_CONTACT: ${QUANTLAB_WIKIMEDIA_CONTACT:-}
       # FINRA Query API credential (finra_short_* sources). Empty = source skipped.
       FINRA_API_CLIENT_ID: ${FINRA_API_CLIENT_ID:-}
       FINRA_API_CLIENT_SECRET: ${FINRA_API_CLIENT_SECRET:-}
