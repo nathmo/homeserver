@@ -5,14 +5,19 @@ name: quantlab
 networks:
   proxy: { external: true }   # Traefik, and where open-webui, searxng and ntfy are
   llm: { external: true }     # Ollama
+secrets:
+  GIT_AUTH_TOKEN: { environment: QUANTLAB_GIT_TOKEN }   # .env; used only to build
 services:
   quantlab:
-    # No published image: built on nautilus from the public repo's master. A
+    # No published image: built on nautilus from the private repo's master. A
     # redeploy (bin/portainer-deploy quantlab) rebuilds it, so that is also how
     # a new quantlab version arrives. Nothing pulls on its own.
     build:
       context: https://github.com/nathmo/PortfolioFinance.git#master
       dockerfile: docker/Dockerfile
+      # Read-only GitHub token, as a build secret: BuildKit logs in with it and
+      # it stays out of the build log and the image.
+      secrets: [GIT_AUTH_TOKEN]
     image: homelab/quantlab:local
     container_name: quantlab
     restart: unless-stopped

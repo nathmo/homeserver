@@ -169,6 +169,10 @@ bin/setup-uptime
 
 ## Updating quantlab
 
+The code repo is private: the build logs in with `QUANTLAB_GIT_TOKEN` (read-only
+GitHub token, see `.env.example`). If a deploy fails to fetch the repo, the token
+has probably expired: make a new one, then `bin/set-secret quantlab QUANTLAB_GIT_TOKEN`.
+
 Once the new code is on `master` on GitHub:
 
 ```bash
