@@ -1046,11 +1046,7 @@
         "h": 13
       },
       "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "filterable": true
-          }
-        },
+        "defaults": {},
         "overrides": [
           {
             "matcher": {
@@ -1339,7 +1335,7 @@
       "id": 14,
       "type": "table",
       "title": "All pairs, backtest at $broker",
-      "description": "Every two portfolios once, the one with the higher Sharpe first; the clearest differences on top. Of many pairs, about 1 in 20 looks clear by luck alone, so a single 'clear' row proves little. Use the filter in a column header to find a strategy.",
+      "description": "Every two portfolios once, the one with the higher Sharpe first; the clearest differences on top, pairs with a wiped-out account at the end. Of many pairs, about 1 in 20 looks clear by luck alone, so a single 'clear' row proves little. Use the filter in a column header to find a strategy.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
@@ -1351,11 +1347,7 @@
         "h": 13
       },
       "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "filterable": true
-          }
-        },
+        "defaults": {},
         "overrides": [
           {
             "matcher": {
@@ -1366,6 +1358,10 @@
               {
                 "id": "custom.width",
                 "value": 195
+              },
+              {
+                "id": "custom.filterable",
+                "value": true
               }
             ]
           },
@@ -1378,6 +1374,10 @@
               {
                 "id": "custom.width",
                 "value": 195
+              },
+              {
+                "id": "custom.filterable",
+                "value": true
               }
             ]
           },
@@ -1416,6 +1416,10 @@
                 "value": {
                   "type": "color-text"
                 }
+              },
+              {
+                "id": "custom.filterable",
+                "value": true
               }
             ]
           },
@@ -1538,7 +1542,7 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "SELECT id AS \"Higher Sharpe\", against AS \"Lower Sharpe\",\n       CASE WHEN verdict = 'better' THEN 'clear' ELSE 'could be luck' END AS \"Difference\",\n       sharpe_diff AS \"Sharpe\", sharpe_lo AS \"Sharpe from\", sharpe_hi AS \"Sharpe to\",\n       cagr_diff AS \"Per year\", max_dd_diff AS \"Worst drop\",\n       days AS \"Days\", note AS \"Note\"\nFROM read_parquet('/data/dashboard/pairs.parquet')\nWHERE broker = ${broker:sqlstring} AND (sharpe_diff > 0 OR (sharpe_diff = 0 AND id < against))\nORDER BY sharpe_lo DESC"
+          "rawSql": "SELECT id AS \"Higher Sharpe\", against AS \"Lower Sharpe\",\n       CASE WHEN verdict = 'better' THEN 'clear' ELSE 'could be luck' END AS \"Difference\",\n       sharpe_diff AS \"Sharpe\", sharpe_lo AS \"Sharpe from\", sharpe_hi AS \"Sharpe to\",\n       cagr_diff AS \"Per year\", max_dd_diff AS \"Worst drop\",\n       days AS \"Days\", note AS \"Note\"\nFROM read_parquet('/data/dashboard/pairs.parquet')\nWHERE broker = ${broker:sqlstring} AND (sharpe_diff > 0 OR (sharpe_diff = 0 AND id < against))\nORDER BY note <> '', sharpe_lo DESC"
         }
       ]
     },
