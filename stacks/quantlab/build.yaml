@@ -1,0 +1,13 @@
+# How the image of compose.yaml is built. Read only by bin/portainer-deploy, which
+# builds before it calls Portainer: Portainer's own builder cannot log in to a
+# private GitHub repo with a build secret.
+services:
+  quantlab:
+    build:
+      context: https://github.com/nathmo/PortfolioFinance.git#master
+      dockerfile: docker/Dockerfile
+      # Read-only GitHub token: BuildKit logs in with it, and it stays out of the
+      # build log and the image.
+      secrets: [GIT_AUTH_TOKEN]
+secrets:
+  GIT_AUTH_TOKEN: { environment: QUANTLAB_GIT_TOKEN }   # from .env

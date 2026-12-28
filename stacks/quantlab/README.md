@@ -58,7 +58,8 @@ the two copies diverge.
 Build the image, then deploy:
 
 ```bash
-docker compose --project-directory stacks/quantlab --env-file stacks/quantlab/.env build
+docker compose --project-directory stacks/quantlab --env-file stacks/quantlab/.env \
+  -f stacks/quantlab/compose.yaml -f stacks/quantlab/build.yaml build
 bin/portainer-deploy quantlab
 ```
 

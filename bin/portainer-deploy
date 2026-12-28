@@ -45,6 +45,10 @@ deploy() {
     local pull=true
     grep -qE '^\s+build:' "stacks/$s/compose.yaml" && { pull=false
       docker compose --project-directory "stacks/$s" --env-file "stacks/$s/.env" build -q; }
+    # Build instructions kept apart in build.yaml: Portainer only starts the image.
+    [[ -f stacks/$s/build.yaml ]] && { pull=false
+      docker compose --project-directory "stacks/$s" --env-file "stacks/$s/.env" \
+        -f "stacks/$s/compose.yaml" -f "stacks/$s/build.yaml" build -q; }
     api -X PUT "$API/stacks/$id/git/redeploy?endpointId=$EP" -d "$(jq -n --argjson e "$env" --argjson p $pull \
       '{env:$e, pullImage:$p, prune:true, repositoryReferenceName:"refs/heads/main"}')" >/dev/null
     echo "redeployed $s"
