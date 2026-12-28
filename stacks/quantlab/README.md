@@ -142,6 +142,7 @@ rebuilds after each nightly job. By hand:
 ```bash
 docker exec quantlab python -m quantlab dashboard export       # about a minute
 docker exec quantlab python -m quantlab dashboard backtests    # long; also runs monthly
+docker exec quantlab python -m quantlab dashboard compare      # every two portfolios, from the stored backtests; also after `backtests`
 ```
 
 There is no time-series database. Grafana's DuckDB plugin

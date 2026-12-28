@@ -53,6 +53,27 @@
         }
       },
       {
+        "name": "against",
+        "label": "Compare with",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "quantlab-duckdb"
+        },
+        "query": "SELECT DISTINCT against FROM read_parquet('/data/dashboard/pairs.parquet') ORDER BY 1",
+        "definition": "SELECT DISTINCT against FROM read_parquet('/data/dashboard/pairs.parquet') ORDER BY 1",
+        "refresh": 1,
+        "sort": 0,
+        "regex": "",
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": "bh_world",
+          "value": "bh_world"
+        }
+      },
+      {
         "name": "broker",
         "label": "Backtest broker",
         "type": "custom",
@@ -152,7 +173,7 @@
                 "value": [
                   {
                     "title": "Show below",
-                    "url": "/d/quantlab?var-strategy=${__value.raw}&var-broker=${broker}&${__url_time_range}"
+                    "url": "/d/quantlab?var-strategy=${__value.raw}&var-broker=${broker}&var-against=${against}&${__url_time_range}"
                   }
                 ]
               },
@@ -1010,6 +1031,518 @@
       ]
     },
     {
+      "id": 13,
+      "type": "table",
+      "title": "Every portfolio against $against, backtest at $broker",
+      "description": "Each row minus $against, on the days both have, before 2024 and after costs. 'from' and 'to' are the 95% interval: how far luck alone moves the difference (block bootstrap). Verdict: 'could be luck' when the interval of the Sharpe difference contains 0. Worst drop above 0: fell less. Stock strategies only see companies that still exist today, which flatters them and is not in the interval. Click a name to compare the others with it.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Strategy"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 195
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Compare the others with this one",
+                    "url": "/d/quantlab?var-strategy=${strategy}&var-broker=${broker}&var-against=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "better": {
+                        "text": "better",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "worse": {
+                        "text": "worse",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "could be luck": {
+                        "text": "could be luck",
+                        "color": "text",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe from"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe to"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Per year"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Per year from"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Per year to"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Worst drop"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Worst drop from"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Worst drop to"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First day"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last day"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT id AS \"Strategy\", verdict AS \"Sharpe verdict\",\n       sharpe_diff AS \"Sharpe\", sharpe_lo AS \"Sharpe from\", sharpe_hi AS \"Sharpe to\",\n       cagr_diff AS \"Per year\", cagr_lo AS \"Per year from\", cagr_hi AS \"Per year to\",\n       max_dd_diff AS \"Worst drop\", max_dd_lo AS \"Worst drop from\", max_dd_hi AS \"Worst drop to\",\n       CAST(start AS TIMESTAMP) AS \"First day\", CAST(\"end\" AS TIMESTAMP) AS \"Last day\", note AS \"Note\"\nFROM read_parquet('/data/dashboard/pairs.parquet')\nWHERE against = ${against:sqlstring} AND broker = ${broker:sqlstring}\nORDER BY sharpe_diff DESC"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "All pairs, backtest at $broker",
+      "description": "Every two portfolios once, the one with the higher Sharpe first; the clearest differences on top. Of many pairs, about 1 in 20 looks clear by luck alone, so a single 'clear' row proves little. Use the filter in a column header to find a strategy.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Higher Sharpe"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lower Sharpe"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Difference"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "clear": {
+                        "text": "clear",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "could be luck": {
+                        "text": "could be luck",
+                        "color": "text",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe from"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe to"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Per year"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Worst drop"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Days"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT id AS \"Higher Sharpe\", against AS \"Lower Sharpe\",\n       CASE WHEN verdict = 'better' THEN 'clear' ELSE 'could be luck' END AS \"Difference\",\n       sharpe_diff AS \"Sharpe\", sharpe_lo AS \"Sharpe from\", sharpe_hi AS \"Sharpe to\",\n       cagr_diff AS \"Per year\", max_dd_diff AS \"Worst drop\",\n       days AS \"Days\", note AS \"Note\"\nFROM read_parquet('/data/dashboard/pairs.parquet')\nWHERE broker = ${broker:sqlstring} AND (sharpe_diff > 0 OR (sharpe_diff = 0 AND id < against))\nORDER BY sharpe_lo DESC"
+        }
+      ]
+    },
+    {
       "id": 5,
       "type": "table",
       "title": "Hypotheses",
@@ -1020,7 +1553,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 54,
         "w": 24,
         "h": 15
       },
@@ -1042,7 +1575,7 @@
                 "value": [
                   {
                     "title": "Show below",
-                    "url": "/d/quantlab?var-strategy=${__value.raw}&var-broker=${broker}&${__url_time_range}"
+                    "url": "/d/quantlab?var-strategy=${__value.raw}&var-broker=${broker}&var-against=${against}&${__url_time_range}"
                   }
                 ]
               },
@@ -1267,7 +1800,7 @@
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 69,
         "w": 24,
         "h": 1
       }
@@ -1283,7 +1816,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 70,
         "w": 12,
         "h": 14
       },
@@ -1347,7 +1880,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 70,
         "w": 12,
         "h": 14
       },
@@ -1496,7 +2029,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 84,
         "w": 12,
         "h": 9
       },
@@ -1797,7 +2330,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 58,
+        "y": 84,
         "w": 12,
         "h": 9
       },
@@ -1904,7 +2437,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 67,
+        "y": 93,
         "w": 12,
         "h": 10
       },
@@ -1993,7 +2526,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 67,
+        "y": 93,
         "w": 12,
         "h": 10
       },
