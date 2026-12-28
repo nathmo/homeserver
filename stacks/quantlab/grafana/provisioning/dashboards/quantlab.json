@@ -1005,7 +1005,7 @@
           },
           "editorMode": "code",
           "format": 0,
-          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet') WHERE broker = '${broker}'),\ns AS (SELECT max(d) AS d0 FROM (SELECT min(date) AS d FROM c WHERE id NOT LIKE '%_green'\n                               GROUP BY id)),\nr AS (SELECT id, date, 100 * nav / first_value(nav) OVER (PARTITION BY id ORDER BY date) AS v\n      FROM c, s WHERE date >= d0 AND $__timeFilter(date)),\nf AS (SELECT id, min(date) AS d1 FROM r GROUP BY id),\nk AS (SELECT f.id, t.v / 100 AS scale FROM f\n      JOIN r t ON t.date = f.d1 AND t.id = replace(f.id, '_green', ''))\nSELECT CAST(date AS TIMESTAMP) AS time, r.id, v * coalesce(scale, 1) AS value\nFROM r LEFT JOIN k USING (id) ORDER BY time"
+          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet') WHERE broker = ${broker:sqlstring}),\ns AS (SELECT max(d) AS d0 FROM (SELECT min(date) AS d FROM c WHERE id NOT LIKE '%_green'\n                               GROUP BY id)),\nr AS (SELECT id, date, 100 * nav / first_value(nav) OVER (PARTITION BY id ORDER BY date) AS v\n      FROM c, s WHERE date >= d0 AND $__timeFilter(date)),\nf AS (SELECT id, min(date) AS d1 FROM r GROUP BY id),\nk AS (SELECT f.id, t.v / 100 AS scale FROM f\n      JOIN r t ON t.date = f.d1 AND t.id = replace(f.id, '_green', ''))\nSELECT CAST(date AS TIMESTAMP) AS time, r.id, v * coalesce(scale, 1) AS value\nFROM r LEFT JOIN k USING (id) ORDER BY time"
         }
       ]
     },
@@ -1352,9 +1352,7 @@
         "h": 14
       },
       "fieldConfig": {
-        "defaults": {
-          "noValue": "Hypotheses only"
-        },
+        "defaults": {},
         "overrides": [
           {
             "matcher": {
@@ -1364,7 +1362,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 205
+                "value": 235
               }
             ]
           },
@@ -1408,7 +1406,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 80
+                "value": 75
               }
             ]
           },
@@ -1424,7 +1422,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 60
+                "value": 50
               }
             ]
           },
