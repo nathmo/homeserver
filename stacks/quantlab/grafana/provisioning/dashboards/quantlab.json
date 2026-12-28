@@ -103,7 +103,12 @@
         "colorMode": "none",
         "graphMode": "none",
         "textMode": "value_and_name",
-        "justifyMode": "center"
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 30
+        }
       },
       "targets": [
         {
@@ -122,7 +127,7 @@
       "id": 2,
       "type": "table",
       "title": "Portfolios",
-      "description": "Click a name to see it in detail below. Value to Days: paper money, EUR 100,000 each. The columns with a broker name: backtest before 2024, after that broker's costs; -100% means the account was wiped out. Stock strategies are tested on companies that still exist today, which flatters them.",
+      "description": "Click a name to see it in detail below. Worth to Days: paper money, EUR 100,000 each. The columns with a broker name: backtest before 2024, after that broker's costs; -100% means the account was wiped out. Stock strategies are tested on companies that still exist today, which flatters them.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
@@ -184,7 +189,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Value"
+              "options": "Worth"
             },
             "properties": [
               {
@@ -384,7 +389,7 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "SELECT id AS \"Strategy\", description AS \"What it does\", stage AS \"Stage\",\n       nav AS \"Value\", paper_return AS \"Since start\", paper_vs_world AS \"vs world ETF\",\n       paper_max_dd AS \"Worst drop\", paper_days AS \"Days\",\n       cagr_degiro AS \"Per year, Degiro\", cagr_ibkr AS \"Per year, IBKR\",\n       sharpe_degiro AS \"Sharpe, Degiro\", sharpe_ibkr AS \"Sharpe, IBKR\",\n       max_dd_degiro AS \"Worst drop, Degiro\"\nFROM read_parquet('/data/dashboard/strategies.parquet') WHERE kind = 'Portfolio'\nORDER BY nav IS NULL, sharpe_degiro DESC NULLS LAST"
+          "rawSql": "SELECT id AS \"Strategy\", description AS \"What it does\", stage AS \"Stage\",\n       nav AS \"Worth\", paper_return AS \"Since start\", paper_vs_world AS \"vs world ETF\",\n       paper_max_dd AS \"Worst drop\", paper_days AS \"Days\",\n       cagr_degiro AS \"Per year, Degiro\", cagr_ibkr AS \"Per year, IBKR\",\n       sharpe_degiro AS \"Sharpe, Degiro\", sharpe_ibkr AS \"Sharpe, IBKR\",\n       max_dd_degiro AS \"Worst drop, Degiro\"\nFROM read_parquet('/data/dashboard/strategies.parquet') WHERE kind = 'Portfolio'\nORDER BY nav IS NULL, sharpe_degiro DESC NULLS LAST"
         }
       ]
     },
@@ -697,7 +702,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Backtest at $broker, before 2024, common start = 100",
-      "description": "After the broker's costs, EUR 100,000 at the start. Log scale. All lines start on the first day every strategy has. A line that stops was wiped out. The stock strategies only see companies that still exist today, which flatters them.",
+      "description": "After the broker's costs, EUR 100,000 at the start. Log scale. All lines start on the first day every classical strategy has; a green one whose fund is younger starts later, on the line of its classical twin. A line that stops was wiped out. The stock strategies only see companies that still exist today, which flatters them.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
@@ -1000,7 +1005,7 @@
           },
           "editorMode": "code",
           "format": 0,
-          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet') WHERE broker = '${broker}'),\ns AS (SELECT max(d) AS d0 FROM (SELECT min(date) AS d FROM c GROUP BY id))\nSELECT CAST(date AS TIMESTAMP) AS time, id,\n       100 * nav / first_value(nav) OVER (PARTITION BY id ORDER BY date) AS value\nFROM c, s WHERE date >= d0 AND $__timeFilter(date) ORDER BY time"
+          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet') WHERE broker = '${broker}'),\ns AS (SELECT max(d) AS d0 FROM (SELECT min(date) AS d FROM c WHERE id NOT LIKE '%_green'\n                               GROUP BY id)),\nr AS (SELECT id, date, 100 * nav / first_value(nav) OVER (PARTITION BY id ORDER BY date) AS v\n      FROM c, s WHERE date >= d0 AND $__timeFilter(date)),\nf AS (SELECT id, min(date) AS d1 FROM r GROUP BY id),\nk AS (SELECT f.id, t.v / 100 AS scale FROM f\n      JOIN r t ON t.date = f.d1 AND t.id = replace(f.id, '_green', ''))\nSELECT CAST(date AS TIMESTAMP) AS time, r.id, v * coalesce(scale, 1) AS value\nFROM r LEFT JOIN k USING (id) ORDER BY time"
         }
       ]
     },
@@ -1119,7 +1124,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 110
+                "value": 135
               }
             ]
           },
@@ -1135,7 +1140,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 90
+                "value": 110
               }
             ]
           },
@@ -1151,7 +1156,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 115
+                "value": 140
               }
             ]
           },
@@ -1167,7 +1172,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 90
+                "value": 120
               }
             ]
           },
@@ -1187,7 +1192,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 110
+                "value": 130
               }
             ]
           },
@@ -1203,7 +1208,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 90
+                "value": 110
               }
             ]
           },
@@ -1219,7 +1224,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 110
+                "value": 135
               }
             ]
           },
@@ -1358,8 +1363,8 @@
             },
             "properties": [
               {
-                "id": "custom.minWidth",
-                "value": 230
+                "id": "custom.width",
+                "value": 205
               }
             ]
           },
@@ -1375,7 +1380,19 @@
               },
               {
                 "id": "custom.width",
-                "value": 65
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Measure"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
               }
             ]
           },
@@ -1414,7 +1431,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Net per year, Degiro"
+              "options": "Net/yr, Degiro"
             },
             "properties": [
               {
@@ -1427,14 +1444,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 160
+                "value": 115
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Net per year, IBKR"
+              "options": "Net/yr, IBKR"
             },
             "properties": [
               {
@@ -1447,7 +1464,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 105
               }
             ]
           }
@@ -1466,7 +1483,7 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "SELECT test AS \"Period\", days AS \"Days\", measure AS \"Measure\", size AS \"Size\", t AS \"t\",\n       net_degiro AS \"Net per year, Degiro\", net_ibkr AS \"Net per year, IBKR\"\nFROM read_parquet('/data/dashboard/scores.parquet') WHERE id = ${strategy:sqlstring} ORDER BY test_order"
+          "rawSql": "SELECT test AS \"Period\", days AS \"Days\", measure AS \"Measure\", size AS \"Size\", t AS \"t\",\n       net_degiro AS \"Net/yr, Degiro\", net_ibkr AS \"Net/yr, IBKR\"\nFROM read_parquet('/data/dashboard/scores.parquet') WHERE id = ${strategy:sqlstring} ORDER BY test_order"
         }
       ]
     },
@@ -1874,7 +1891,7 @@
           },
           "editorMode": "code",
           "format": 0,
-          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet')\n           WHERE id = ${strategy:sqlstring} OR (id = 'bh_world' AND broker = 'degiro')),\ns AS (SELECT greatest((SELECT min(date) FROM c WHERE id = ${strategy:sqlstring}),\n                      (SELECT min(date) FROM c WHERE id = 'bh_world')) AS d0)\nSELECT CAST(date AS TIMESTAMP) AS time,\n       CASE WHEN id = 'bh_world' AND id <> ${strategy:sqlstring} THEN 'world ETF'\n            WHEN broker = 'ibkr' THEN 'at IBKR' ELSE 'at Degiro' END AS line,\n       100 * nav / first_value(nav) OVER (PARTITION BY id, broker ORDER BY date) AS value\nFROM c, s WHERE date >= d0 AND $__timeFilter(date) ORDER BY time"
+          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet')\n           WHERE id = ${strategy:sqlstring} OR (id = 'bh_world' AND broker = 'degiro')),\ns AS (SELECT greatest((SELECT min(date) FROM c WHERE id = ${strategy:sqlstring}),\n                      (SELECT min(date) FROM c WHERE id = 'bh_world')) AS d0)\nSELECT CAST(date AS TIMESTAMP) AS time,\n       CASE WHEN id = 'bh_world' AND id <> ${strategy:sqlstring} THEN 'world ETF'\n            WHEN broker = 'ibkr' THEN 'at IBKR' ELSE 'at Degiro' END AS line,\n       100 * nav / first_value(nav) OVER (PARTITION BY id, broker ORDER BY date) AS value\nFROM c, s WHERE date >= d0 AND $__timeFilter(date)\n  AND (SELECT count(*) FROM c WHERE id = ${strategy:sqlstring}) > 0 ORDER BY time"
         }
       ]
     },
@@ -1894,9 +1911,7 @@
         "h": 10
       },
       "fieldConfig": {
-        "defaults": {
-          "noValue": "Portfolios only"
-        },
+        "defaults": {},
         "overrides": [
           {
             "matcher": {
@@ -1937,7 +1952,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Value"
+              "options": "Worth"
             },
             "properties": [
               {
@@ -1965,7 +1980,7 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "SELECT ticker AS \"Ticker\", name AS \"Name\", quantity AS \"Quantity\", weight AS \"Share\",\n       value AS \"Value\"\nFROM read_parquet('/data/dashboard/holdings.parquet') WHERE id = ${strategy:sqlstring} ORDER BY abs(weight) DESC"
+          "rawSql": "SELECT ticker AS \"Ticker\", name AS \"Name\", quantity AS \"Quantity\", weight AS \"Share\",\n       value AS \"Worth\"\nFROM read_parquet('/data/dashboard/holdings.parquet') WHERE id = ${strategy:sqlstring} ORDER BY abs(weight) DESC"
         }
       ]
     },
@@ -1985,9 +2000,7 @@
         "h": 10
       },
       "fieldConfig": {
-        "defaults": {
-          "noValue": "Portfolios only"
-        },
+        "defaults": {},
         "overrides": [
           {
             "matcher": {
@@ -2036,7 +2049,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Value"
+              "options": "Worth"
             },
             "properties": [
               {
@@ -2084,7 +2097,7 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS \"Date\", side AS \"Side\", ticker AS \"Ticker\", name AS \"Name\",\n       quantity AS \"Quantity\", value AS \"Value\", fees AS \"Fees\"\nFROM read_parquet('/data/dashboard/trades.parquet') WHERE id = ${strategy:sqlstring} ORDER BY date DESC, ticker LIMIT 500"
+          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS \"Date\", side AS \"Side\", ticker AS \"Ticker\", name AS \"Name\",\n       quantity AS \"Quantity\", value AS \"Worth\", fees AS \"Fees\"\nFROM read_parquet('/data/dashboard/trades.parquet') WHERE id = ${strategy:sqlstring} ORDER BY date DESC, ticker LIMIT 500"
         }
       ]
     }

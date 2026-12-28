@@ -49,9 +49,11 @@
         "options": [],
         "current": {
           "text": [
-            "IWDA.AS"
+            "ASML.AS ASML HOLDING",
+            "IWDA.AS iShares Core MSCI World"
           ],
           "value": [
+            "/data/bars/ASML.AS.parquet",
             "/data/bars/IWDA.AS.parquet"
           ]
         }
@@ -134,7 +136,7 @@
       "id": 1,
       "type": "table",
       "title": "Sources",
-      "description": "Everything stored. Click a source to chart it below. Days ago: since something new arrived; some sources only publish weekly, twice a month or quarterly. The crypto prices are a finished study and are not updated.",
+      "description": "Everything stored. Click a source to chart it below. Days ago: since something new arrived; some sources only publish weekly, twice a month or quarterly. Oldest metric ends: last day of the metric that is furthest behind; far before Last day means that metric has stopped (or is rare). The crypto prices are a finished study and are not updated.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
@@ -188,7 +190,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Companies or regions"
+              "options": "Entities"
             },
             "properties": [
               {
@@ -197,7 +199,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 165
+                "value": 100
               }
             ]
           },
@@ -213,7 +215,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 80
+                "value": 100
               }
             ]
           },
@@ -281,7 +283,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 160
               }
             ]
           },
@@ -297,7 +299,23 @@
               },
               {
                 "id": "custom.width",
-                "value": 85
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Oldest metric ends"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 170
               }
             ]
           },
@@ -308,12 +326,12 @@
             },
             "properties": [
               {
-                "id": "custom.hideFrom",
-                "value": {
-                  "viz": true,
-                  "legend": true,
-                  "tooltip": true
-                }
+                "id": "custom.hideFrom.viz",
+                "value": true
+              },
+              {
+                "id": "custom.hidden",
+                "value": true
               }
             ]
           }
@@ -332,7 +350,7 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "WITH pick AS (\n  SELECT source, metric, arg_max(entity, points) AS entity, sum(points) AS n\n  FROM read_parquet('/data/dashboard/series.parquet') GROUP BY ALL\n), best AS (SELECT source, arg_max(metric, n) AS metric, arg_max(entity, n) AS entity\n            FROM pick GROUP BY source),\nprice AS (SELECT 'prices: ' || kind AS source, arg_max(path, points) AS path\n          FROM read_parquet('/data/dashboard/prices.parquet') GROUP BY ALL)\nSELECT s.source AS \"Source\", s.description AS \"What it is\", s.entities AS \"Companies or regions\",\n       s.metrics AS \"Metrics\", s.points AS \"Points\",\n       CAST(s.first_date AS TIMESTAMP) AS \"First day\", CAST(s.last_date AS TIMESTAMP) AS \"Last day\",\n       CAST(s.written AS TIMESTAMP) AS \"Last new data\",\n       floor((epoch(now()) - epoch(s.written)) / 86400) AS \"Days ago\",\n       CASE WHEN p.path IS NOT NULL THEN 'var-price=' || p.path\n            ELSE 'var-source=' || s.source || '&var-metric=' || replace(b.metric, ' ', '%20')\n                 || '&var-entity=' || b.entity END\n         || '&from=' || CAST(epoch_ms(CAST(s.last_date AS TIMESTAMP) - INTERVAL 2 YEAR) AS VARCHAR)\n         || '&to=' || CAST(epoch_ms(CAST(s.last_date AS TIMESTAMP) + INTERVAL 1 DAY) AS VARCHAR)\n         AS \"link\"\nFROM read_parquet('/data/dashboard/sources.parquet') s LEFT JOIN best b USING (source) LEFT JOIN price p USING (source)\nORDER BY s.kind DESC, s.source"
+          "rawSql": "WITH pick AS (\n  SELECT source, metric, arg_max(entity, points) AS entity, sum(points) AS n\n  FROM read_parquet('/data/dashboard/series.parquet') GROUP BY ALL\n), best AS (SELECT source, arg_max(metric, n) AS metric, arg_max(entity, n) AS entity\n            FROM pick GROUP BY source),\nold AS (SELECT source, min(d) AS oldest FROM (SELECT source, metric, max(last_date) AS d\n        FROM read_parquet('/data/dashboard/series.parquet') GROUP BY ALL) GROUP BY source HAVING count(*) <= 15),\nprice AS (SELECT 'prices: ' || kind AS source, arg_max(path, points) AS path\n          FROM read_parquet('/data/dashboard/prices.parquet') GROUP BY ALL)\nSELECT s.source AS \"Source\", s.description AS \"What it is\", s.entities AS \"Entities\",\n       s.metrics AS \"Metrics\", s.points AS \"Points\",\n       CAST(s.first_date AS TIMESTAMP) AS \"First day\", CAST(s.last_date AS TIMESTAMP) AS \"Last day\",\n       CAST(s.written AS TIMESTAMP) AS \"Last new data\",\n       CAST(o.oldest AS TIMESTAMP) AS \"Oldest metric ends\",\n       floor((epoch(now()) - epoch(s.written)) / 86400) AS \"Days ago\",\n       CASE WHEN p.path IS NOT NULL THEN 'var-price=' || p.path\n            ELSE 'var-source=' || s.source || '&var-metric=' || replace(b.metric, ' ', '%20')\n                 || '&var-entity=' || b.entity END\n         || '&from=' || CAST(epoch_ms(CAST(s.last_date AS TIMESTAMP) - INTERVAL 2 YEAR) AS VARCHAR)\n         || '&to=' || CAST(epoch_ms(CAST(s.last_date AS TIMESTAMP) + INTERVAL 1 DAY) AS VARCHAR)\n         AS \"link\"\nFROM read_parquet('/data/dashboard/sources.parquet') s LEFT JOIN old o USING (source) LEFT JOIN best b USING (source) LEFT JOIN price p USING (source)\nORDER BY s.kind DESC, s.source"
         }
       ]
     },
@@ -630,12 +648,12 @@
             },
             "properties": [
               {
-                "id": "custom.hideFrom",
-                "value": {
-                  "viz": true,
-                  "legend": true,
-                  "tooltip": true
-                }
+                "id": "custom.hideFrom.viz",
+                "value": true
+              },
+              {
+                "id": "custom.hidden",
+                "value": true
               }
             ]
           }
@@ -721,6 +739,8 @@
           "sort": "desc"
         }
       },
+      "timeFrom": "60d",
+      "hideTimeOverride": true,
       "targets": [
         {
           "refId": "A",
