@@ -1,6 +1,6 @@
 {
   "uid": "quantlab",
-  "title": "quantlab",
+  "title": "Strategies",
   "tags": [
     "quantlab"
   ],
@@ -26,34 +26,43 @@
       "asDropdown": false,
       "title": "quantlab",
       "includeVars": false,
-      "keepTime": true
+      "keepTime": false
     }
   ],
   "templating": {
     "list": [
       {
-        "name": "ticker",
-        "label": "Ticker",
+        "name": "strategy",
+        "label": "Strategy in detail",
         "type": "query",
         "datasource": {
           "type": "motherduck-duckdb-datasource",
           "uid": "quantlab-duckdb"
         },
-        "query": "SELECT DISTINCT ticker FROM read_parquet('/data/bars/*.parquet', union_by_name = true) ORDER BY ticker",
-        "definition": "SELECT DISTINCT ticker FROM read_parquet('/data/bars/*.parquet', union_by_name = true) ORDER BY ticker",
+        "query": "SELECT label AS __text, id AS __value FROM read_parquet('/data/dashboard/strategies.parquet') ORDER BY kind DESC, id",
+        "definition": "SELECT label AS __text, id AS __value FROM read_parquet('/data/dashboard/strategies.parquet') ORDER BY kind DESC, id",
         "refresh": 1,
         "sort": 0,
         "regex": "",
-        "multi": true,
+        "multi": false,
         "includeAll": false,
         "options": [],
         "current": {
-          "text": [
-            "IWDA.AS"
-          ],
-          "value": [
-            "IWDA.AS"
-          ]
+          "text": "tsmom (portfolio)",
+          "value": "tsmom"
+        }
+      },
+      {
+        "name": "broker",
+        "label": "Backtest broker",
+        "type": "custom",
+        "query": "Degiro : degiro, Interactive Brokers : ibkr",
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": "Degiro",
+          "value": "degiro"
         }
       }
     ]
@@ -61,101 +70,1244 @@
   "panels": [
     {
       "id": 1,
-      "type": "table",
-      "title": "Latest data per dataset",
+      "type": "stat",
+      "title": "All strategies",
+      "description": "A portfolio is a strategy that holds positions. A hypothesis is a rule scored on thousands of stocks; it becomes a portfolio only if it survives. Tracked: kept after its tests, now judged on days after it was written down. Waiting: too little history to test.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
       },
-      "description": "Newest date in each dataset and when it was last written (UTC). age_days counts from latest_date to now: bars and paper books stop moving at weekends and on market holidays.",
       "gridPos": {
-        "h": 10,
-        "w": 24,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT CAST(count(*) FILTER (stage = 'Paper trading') AS DOUBLE) AS \"Portfolios on paper\",\n       CAST(count(*) FILTER (kind = 'Hypothesis') AS DOUBLE) AS \"Hypotheses\",\n       CAST(count(*) FILTER (stage = 'Tracked on new data') AS DOUBLE) AS \"Tracked on new data\",\n       CAST(count(*) FILTER (stage = 'Waiting for new data') AS DOUBLE) AS \"Waiting for new data\",\n       CAST(count(*) FILTER (stage = 'Rejected') AS DOUBLE) AS \"Rejected\",\n       strftime(max(paper_end), '%Y-%m-%d') AS \"Last paper day\"\nFROM read_parquet('/data/dashboard/strategies.parquet')"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Portfolios",
+      "description": "Click a name to see it in detail below. Value to Days: paper money, EUR 100,000 each. The columns with a broker name: backtest before 2024, after that broker's costs; -100% means the account was wiped out. Stock strategies are tested on companies that still exist today, which flatters them.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 13
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Strategy"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show below",
+                    "url": "/d/quantlab?var-strategy=${__value.raw}&var-broker=${broker}&${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "What it does"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 260
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Stage"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyEUR"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Since start"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "vs world ETF"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Worst drop"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Days"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Per year, Degiro"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 125
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Per year, IBKR"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe, Degiro"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sharpe, IBKR"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Worst drop, Degiro"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT id AS \"Strategy\", description AS \"What it does\", stage AS \"Stage\",\n       nav AS \"Value\", paper_return AS \"Since start\", paper_vs_world AS \"vs world ETF\",\n       paper_max_dd AS \"Worst drop\", paper_days AS \"Days\",\n       cagr_degiro AS \"Per year, Degiro\", cagr_ibkr AS \"Per year, IBKR\",\n       sharpe_degiro AS \"Sharpe, Degiro\", sharpe_ibkr AS \"Sharpe, IBKR\",\n       max_dd_degiro AS \"Worst drop, Degiro\"\nFROM read_parquet('/data/dashboard/strategies.parquet') WHERE kind = 'Portfolio'\nORDER BY nav IS NULL, sharpe_degiro DESC NULLS LAST"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Paper portfolios, first day = 100",
+      "description": "Paper money, live since November 2026. Each line starts at 100 on its first day in the window. Dashed: the same strategy without companies in fossil fuels, weapons and tobacco.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 11
       },
       "fieldConfig": {
         "defaults": {
           "custom": {
-            "align": "auto"
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "spanNulls": true
+          },
+          "decimals": 1,
+          "displayName": "${__field.labels.id}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bh_world"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tsmom"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sixty_forty"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "candlestick"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "card_h0007"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dca_world"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal_long"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bh_world_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sixty_forty_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "card_h0007_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dca_world_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal_long_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time, id,\n       100 * nav / first_value(nav) OVER (PARTITION BY id ORDER BY date) AS value\nFROM read_parquet('/data/dashboard/nav.parquet') WHERE $__timeFilter(date) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Backtest at $broker, before 2024, common start = 100",
+      "description": "After the broker's costs, EUR 100,000 at the start. Log scale. All lines start on the first day every strategy has. A line that stops was wiped out. The stock strategies only see companies that still exist today, which flatters them.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "spanNulls": true,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          },
+          "decimals": 0,
+          "displayName": "${__field.labels.id}"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bh_world"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tsmom"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sixty_forty"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "candlestick"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "card_h0007"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dca_world"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal_long"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bh_world_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sixty_forty_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "card_h0007_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dca_world_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal_long_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "18y",
+      "hideTimeOverride": true,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet') WHERE broker = '${broker}'),\ns AS (SELECT max(d) AS d0 FROM (SELECT min(date) AS d FROM c GROUP BY id))\nSELECT CAST(date AS TIMESTAMP) AS time, id,\n       100 * nav / first_value(nav) OVER (PARTITION BY id ORDER BY date) AS value\nFROM c, s WHERE date >= d0 AND $__timeFilter(date) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Hypotheses",
+      "description": "Every rule tested so far. Click a name for the full text below; use the funnel in a header to filter. Size: how well the rule sorts stocks (rank correlation) or the return gap it predicts; positive = in the expected direction. t: how far from luck; the batches asked for 3 to 2019 and 2 afterwards. Net per year: excess return in 2020-23 after Degiro costs.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 15
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
           }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "latest_date"
+              "options": "Strategy"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "time:YYYY-MM-DD"
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show below",
+                    "url": "/d/quantlab?var-strategy=${__value.raw}&var-broker=${broker}&${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 125
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "last_written"
+              "options": "Name"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "time:YYYY-MM-DD HH:mm"
+                "id": "custom.minWidth",
+                "value": 220
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "rows"
+              "options": "Stage"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Family"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Stocks"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Measure"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Size to 2019"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 4
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t to 2019"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Size 2020-23"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 4
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t 2020-23"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Net per year"
             },
             "properties": [
               {
                 "id": "unit",
-                "value": "locale"
+                "value": "percentunit"
               },
               {
                 "id": "decimals",
-                "value": 0
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 110
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "age_days"
+              "options": "t forward"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Forward days"
             },
             "properties": [
               {
                 "id": "decimals",
                 "value": 0
               },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 260
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT id AS \"Strategy\", name AS \"Name\", stage AS \"Stage\", family AS \"Family\",\n       universe AS \"Stocks\", measure AS \"Measure\",\n       discovery_size AS \"Size to 2019\", discovery_t AS \"t to 2019\",\n       replication_size AS \"Size 2020-23\", replication_t AS \"t 2020-23\",\n       net_degiro AS \"Net per year\", forward_t AS \"t forward\",\n       forward_days AS \"Forward days\", verdict AS \"Verdict\"\nFROM read_parquet('/data/dashboard/strategies.parquet') WHERE kind = 'Hypothesis'\nORDER BY CASE stage WHEN 'Tracked on new data' THEN 0 WHEN 'Waiting for new data' THEN 1\n         WHEN 'Not scored yet' THEN 2 ELSE 3 END, discovery_t DESC NULLS LAST"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Selected strategy: $strategy",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "About $strategy",
+      "description": "From the hypothesis card or the strategy's code.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 12,
+        "h": 14
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Item"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Text"
+            },
+            "properties": [
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-background",
-                  "mode": "basic"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "orange",
-                      "value": 5
-                    },
-                    {
-                      "color": "red",
-                      "value": 8
-                    }
-                  ]
+                  "type": "auto",
+                  "wrapText": true
                 }
               }
             ]
@@ -175,39 +1327,425 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "SELECT dataset,\n       latest_date,\n       floor((epoch(now()) - epoch(latest_date)) / 86400) AS age_days,\n       last_written,\n       n AS \"rows\"\nFROM (\n  SELECT 'bars' AS dataset,\n         CAST(max(date) AS TIMESTAMP) AS latest_date,\n         CAST(max(ingested_at) AS TIMESTAMP) AS last_written,\n         CAST(count(*) AS DOUBLE) AS n\n  FROM read_parquet('/data/bars/*.parquet', union_by_name = true)\n  UNION ALL\n  SELECT 'altdata/' || parse_path(filename)[-2],\n         CAST(max(date) AS TIMESTAMP),\n         CAST(max(ingested_at) AS TIMESTAMP),\n         CAST(count(*) AS DOUBLE)\n  FROM read_parquet('/data/altdata/*/*.parquet', filename = true, union_by_name = true)\n  GROUP BY ALL\n  UNION ALL\n  SELECT 'paper/' || parse_path(filename)[-3],\n         CAST(max(date) AS TIMESTAMP),\n         max(CAST(ts AS TIMESTAMP)),\n         CAST(count(*) AS DOUBLE)\n  FROM read_parquet('/paper/*/events/*.parquet', filename = true, union_by_name = true)\n  GROUP BY ALL\n)\nORDER BY dataset"
+          "rawSql": "SELECT item AS \"Item\", text AS \"Text\" FROM read_parquet('/data/dashboard/details.parquet')\nWHERE id = ${strategy:sqlstring} ORDER BY item_order"
         }
       ]
     },
     {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Paper NAV per strategy",
-      "description": "The last eod_nav event of each trading day, per paper book. Paper money, no real orders.",
+      "id": 8,
+      "type": "table",
+      "title": "Test scores of $strategy",
+      "description": "Hypotheses only. Placebo: the same test with the signal deliberately broken; a real effect should be much larger. The IBKR column is empty for scores made before 28 December 2026.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
       },
       "gridPos": {
-        "h": 9,
-        "w": 24,
+        "x": 12,
+        "y": 44,
+        "w": 12,
+        "h": 14
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Hypotheses only"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Period"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 230
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Days"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 65
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Size"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 4
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Net per year, Degiro"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Net per year, IBKR"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT test AS \"Period\", days AS \"Days\", measure AS \"Measure\", size AS \"Size\", t AS \"t\",\n       net_degiro AS \"Net per year, Degiro\", net_ibkr AS \"Net per year, IBKR\"\nFROM read_parquet('/data/dashboard/scores.parquet') WHERE id = ${strategy:sqlstring} ORDER BY test_order"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "$strategy against the world ETF, on paper",
+      "description": "Both start at 100 on the strategy's first day in the window.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
         "x": 0,
-        "y": 10
+        "y": 58,
+        "w": 12,
+        "h": 9
       },
       "fieldConfig": {
         "defaults": {
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 1,
+            "lineWidth": 2,
             "fillOpacity": 0,
             "showPoints": "auto",
+            "pointSize": 4,
             "spanNulls": true
           },
-          "displayName": "${__field.labels.strategy}",
-          "unit": "currencyEUR",
-          "decimals": 0
+          "decimals": 1,
+          "displayName": "${__field.labels.id}",
+          "noValue": "Portfolios only"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bh_world"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tsmom"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sixty_forty"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "candlestick"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "card_h0007"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dca_world"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal_long"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bh_world_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sixty_forty_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "card_h0007_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dca_world_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "xsec_reversal_long_green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -229,94 +1767,90 @@
           },
           "editorMode": "code",
           "format": 0,
-          "rawSql": "SELECT time, strategy, nav\nFROM (\n  SELECT CAST(date AS TIMESTAMP) AS time,\n         parse_path(filename)[-3] AS strategy,\n         arg_max(CAST(json_extract_string(payload, '$.nav') AS DOUBLE), seq) AS nav\n  FROM read_parquet('/paper/*/events/*.parquet', filename = true, union_by_name = true)\n  WHERE type = 'eod_nav'\n  GROUP BY ALL\n)\nWHERE $__timeFilter(time)\nORDER BY time"
+          "rawSql": "WITH n AS (SELECT * FROM read_parquet('/data/dashboard/nav.parquet') WHERE $__timeFilter(date)),\ns AS (SELECT * FROM n WHERE id = ${strategy:sqlstring})\nSELECT CAST(date AS TIMESTAMP) AS time, id,\n       100 * nav / first_value(nav) OVER (PARTITION BY id ORDER BY date) AS value\nFROM n WHERE id IN (${strategy:sqlstring}, 'bh_world')\n  AND date >= (SELECT min(date) FROM s) ORDER BY time"
         }
       ]
     },
     {
-      "id": 3,
+      "id": 10,
       "type": "timeseries",
-      "title": "Adjusted close: $ticker",
-      "description": "Adjusted close in the instrument's own currency (London tickers in pence). Latest snapshot per date.",
+      "title": "$strategy against the world ETF, backtest",
+      "description": "Before 2024, after costs, log scale. The world ETF is the yardstick: a strategy that ends below it was not worth the trouble.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
       },
       "gridPos": {
-        "h": 9,
-        "w": 24,
-        "x": 0,
-        "y": 19
+        "x": 12,
+        "y": 58,
+        "w": 12,
+        "h": 9
       },
       "fieldConfig": {
         "defaults": {
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 1,
+            "lineWidth": 2,
             "fillOpacity": 0,
             "showPoints": "auto",
-            "spanNulls": true
-          },
-          "displayName": "${__field.labels.ticker}"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time,\n       ticker,\n       arg_max(adj_close, ingested_at) AS adj_close\nFROM read_parquet('/data/bars/*.parquet', union_by_name = true)\nWHERE ticker IN (${ticker:sqlstring})\n  AND $__timeFilter(date)\nGROUP BY ALL\nORDER BY time"
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "type": "timeseries",
-      "title": "Rows collected per day",
-      "description": "Rows written per day (UTC) and per source: the alt-data sources and the price bars. A source that has no new or changed value on a day writes nothing. Log scale, because a backfill writes far more than a normal day.",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 24,
-        "x": 0,
-        "y": 28
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 60,
-            "showPoints": "auto",
+            "pointSize": 4,
             "spanNulls": true,
             "scaleDistribution": {
               "type": "log",
               "log": 10
             }
           },
-          "displayName": "${__field.labels.source}",
-          "decimals": 0
+          "decimals": 0,
+          "displayName": "${__field.labels.line}",
+          "noValue": "Portfolios only"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "world ETF"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9c9c9c"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "at Degiro"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "at IBKR"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -329,6 +1863,8 @@
           "sort": "desc"
         }
       },
+      "timeFrom": "18y",
+      "hideTimeOverride": true,
       "targets": [
         {
           "refId": "A",
@@ -338,7 +1874,217 @@
           },
           "editorMode": "code",
           "format": 0,
-          "rawSql": "SELECT CAST(date_trunc('day', ingested_at) AS TIMESTAMP) AS time,\n       parse_path(filename)[-2] AS source,\n       CAST(count(*) AS DOUBLE) AS \"rows\"\nFROM read_parquet(['/data/altdata/*/*.parquet', '/data/bars/*.parquet'], filename = true, union_by_name = true)\nWHERE $__timeFilter(ingested_at)\nGROUP BY ALL\nORDER BY time"
+          "rawSql": "WITH c AS (SELECT * FROM read_parquet('/data/dashboard/backtests/*.parquet')\n           WHERE id = ${strategy:sqlstring} OR (id = 'bh_world' AND broker = 'degiro')),\ns AS (SELECT greatest((SELECT min(date) FROM c WHERE id = ${strategy:sqlstring}),\n                      (SELECT min(date) FROM c WHERE id = 'bh_world')) AS d0)\nSELECT CAST(date AS TIMESTAMP) AS time,\n       CASE WHEN id = 'bh_world' AND id <> ${strategy:sqlstring} THEN 'world ETF'\n            WHEN broker = 'ibkr' THEN 'at IBKR' ELSE 'at Degiro' END AS line,\n       100 * nav / first_value(nav) OVER (PARTITION BY id, broker ORDER BY date) AS value\nFROM c, s WHERE date >= d0 AND $__timeFilter(date) ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "What $strategy holds now",
+      "description": "Paper money, after the last tick. A negative quantity is a short.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Portfolios only"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Quantity"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyEUR"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT ticker AS \"Ticker\", name AS \"Name\", quantity AS \"Quantity\", weight AS \"Share\",\n       value AS \"Value\"\nFROM read_parquet('/data/dashboard/holdings.parquet') WHERE id = ${strategy:sqlstring} ORDER BY abs(weight) DESC"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Trades of $strategy",
+      "description": "Paper money, the latest 500.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 67,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Portfolios only"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Date"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Quantity"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Side"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyEUR"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fees"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyEUR"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS \"Date\", side AS \"Side\", ticker AS \"Ticker\", name AS \"Name\",\n       quantity AS \"Quantity\", value AS \"Value\", fees AS \"Fees\"\nFROM read_parquet('/data/dashboard/trades.parquet') WHERE id = ${strategy:sqlstring} ORDER BY date DESC, ticker LIMIT 500"
         }
       ]
     }

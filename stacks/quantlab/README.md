@@ -128,9 +128,21 @@ not reached yet, oldest first. It never goes back behind a book's last tick.
 
 ## Charts
 
-https://quant-charts.home.aperture.blue (home network only) opens on the
-`quantlab` dashboard, without login: newest date per dataset, NAV per paper
-book, adjusted close of a ticker, rows collected per day.
+https://quant-charts.home.aperture.blue (home network only), without login. Two
+dashboards, linked at the top of each:
+
+| Dashboard | Shows |
+| --- | --- |
+| **Strategies** (opens first) | every portfolio (paper money and backtest at Degiro or IBKR) and every hypothesis tested; click a name for its rule, verdict, scores, holdings and trades |
+| **Data sources** | every source with its freshness; prices of stocks, funds, currencies, commodities and crypto; every other series by source, metric and company or region; what is stored about one company |
+
+The strategy tables and the pickers come from `/data/dashboard/`, which quantlab
+rebuilds after each nightly job. By hand:
+
+```bash
+docker exec quantlab python -m quantlab dashboard export       # about a minute
+docker exec quantlab python -m quantlab dashboard backtests    # long; also runs monthly
+```
 
 There is no time-series database. Grafana's DuckDB plugin
 ([motherduck-duckdb-datasource](https://github.com/motherduckdb/grafana-duckdb-datasource))
@@ -147,9 +159,10 @@ SELECT * FROM read_parquet('/paper/tsmom/events/*.parquet') LIMIT 10;       -- o
 - The DuckDB database is in memory and holds nothing: every query reads the
   files again, so a new tick shows up on the next refresh. Nothing to back up.
 - The data source and the dashboard are files in `grafana/provisioning/`. To
-  change the dashboard for good: log in as `admin` (`GRAFANA_ADMIN_PASSWORD` in
+  change a dashboard for good: log in as `admin` (`GRAFANA_ADMIN_PASSWORD` in
   `.env`), edit, **Export > Export as JSON**, replace
-  `grafana/provisioning/dashboards/quantlab.json`, commit, and `git pull` on
+  the file in `grafana/provisioning/dashboards/` (`quantlab.json` is Strategies,
+  `quantlab-ticker.json` is Data sources), commit, and `git pull` on
   nautilus. Grafana reloads it within a minute. Edits made only in the UI are
   not kept.
 - `GRAFANA_ADMIN_PASSWORD` is read only when Grafana first starts. After that,

@@ -1,6 +1,6 @@
 {
   "uid": "quantlab-ticker",
-  "title": "quantlab: one ticker",
+  "title": "Data sources",
   "tags": [
     "quantlab"
   ],
@@ -26,42 +26,21 @@
       "asDropdown": false,
       "title": "quantlab",
       "includeVars": false,
-      "keepTime": true
+      "keepTime": false
     }
   ],
   "templating": {
     "list": [
       {
-        "name": "ticker",
-        "label": "Ticker",
+        "name": "price",
+        "label": "Price",
         "type": "query",
         "datasource": {
           "type": "motherduck-duckdb-datasource",
           "uid": "quantlab-duckdb"
         },
-        "query": "SELECT DISTINCT ticker FROM read_parquet('/data/bars/*.parquet', union_by_name = true) ORDER BY ticker",
-        "definition": "SELECT DISTINCT ticker FROM read_parquet('/data/bars/*.parquet', union_by_name = true) ORDER BY ticker",
-        "refresh": 1,
-        "sort": 0,
-        "regex": "",
-        "multi": false,
-        "includeAll": false,
-        "options": [],
-        "current": {
-          "text": "ASML.AS",
-          "value": "ASML.AS"
-        }
-      },
-      {
-        "name": "macro",
-        "label": "Macro series",
-        "type": "query",
-        "datasource": {
-          "type": "motherduck-duckdb-datasource",
-          "uid": "quantlab-duckdb"
-        },
-        "query": "SELECT DISTINCT metric FROM read_parquet('/data/altdata/macro/*.parquet', union_by_name = true) ORDER BY metric",
-        "definition": "SELECT DISTINCT metric FROM read_parquet('/data/altdata/macro/*.parquet', union_by_name = true) ORDER BY metric",
+        "query": "SELECT label AS __text, path AS __value FROM read_parquet('/data/dashboard/prices.parquet') ORDER BY kind DESC, label",
+        "definition": "SELECT label AS __text, path AS __value FROM read_parquet('/data/dashboard/prices.parquet') ORDER BY kind DESC, label",
         "refresh": 1,
         "sort": 0,
         "regex": "",
@@ -70,10 +49,81 @@
         "options": [],
         "current": {
           "text": [
-            "ez10y"
+            "IWDA.AS"
           ],
           "value": [
-            "ez10y"
+            "/data/bars/IWDA.AS.parquet"
+          ]
+        }
+      },
+      {
+        "name": "source",
+        "label": "Other source",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "quantlab-duckdb"
+        },
+        "query": "SELECT source FROM read_parquet('/data/dashboard/sources.parquet') WHERE kind = 'Other series' ORDER BY source",
+        "definition": "SELECT source FROM read_parquet('/data/dashboard/sources.parquet') WHERE kind = 'Other series' ORDER BY source",
+        "refresh": 1,
+        "sort": 0,
+        "regex": "",
+        "multi": false,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": "macro",
+          "value": "macro"
+        }
+      },
+      {
+        "name": "metric",
+        "label": "Metric",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "quantlab-duckdb"
+        },
+        "query": "SELECT DISTINCT metric FROM read_parquet('/data/dashboard/series.parquet') WHERE source = ${source:sqlstring} ORDER BY metric",
+        "definition": "SELECT DISTINCT metric FROM read_parquet('/data/dashboard/series.parquet') WHERE source = ${source:sqlstring} ORDER BY metric",
+        "refresh": 1,
+        "sort": 0,
+        "regex": "",
+        "multi": true,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": [
+            "vix"
+          ],
+          "value": [
+            "vix"
+          ]
+        }
+      },
+      {
+        "name": "entity",
+        "label": "Company or region",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "quantlab-duckdb"
+        },
+        "query": "SELECT DISTINCT entity_label AS __text, entity AS __value FROM read_parquet('/data/dashboard/series.parquet') WHERE source = ${source:sqlstring} AND metric IN (${metric:sqlstring}) ORDER BY 1",
+        "definition": "SELECT DISTINCT entity_label AS __text, entity AS __value FROM read_parquet('/data/dashboard/series.parquet') WHERE source = ${source:sqlstring} AND metric IN (${metric:sqlstring}) ORDER BY 1",
+        "refresh": 1,
+        "sort": 0,
+        "regex": "",
+        "multi": true,
+        "includeAll": false,
+        "options": [],
+        "current": {
+          "text": [
+            "vix"
+          ],
+          "value": [
+            "vix"
           ]
         }
       }
@@ -82,339 +132,196 @@
   "panels": [
     {
       "id": 1,
-      "title": "Price (open, high, low, close): $ticker",
-      "type": "candlestick",
+      "type": "table",
+      "title": "Sources",
+      "description": "Everything stored. Click a source to chart it below. Days ago: since something new arrived; some sources only publish weekly, twice a month or quarterly. The crypto prices are a finished study and are not updated.",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "quantlab-duckdb"
       },
-      "description": "Unadjusted daily bars as downloaded, in the listing currency.",
       "gridPos": {
-        "h": 11,
-        "w": 24,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 24,
+        "h": 15
       },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT time, open, high, low, close\nFROM (\n  SELECT CAST(date AS TIMESTAMP) AS time,\n         arg_max(open, ingested_at) AS open, arg_max(high, ingested_at) AS high,\n         arg_max(low, ingested_at) AS low, arg_max(close, ingested_at) AS close,\n         arg_max(adj_close, ingested_at) AS adj_close, arg_max(volume, ingested_at) AS volume\n  FROM read_parquet('/data/bars/*.parquet', union_by_name = true)\n  WHERE ticker = ${ticker:sqlstring} AND $__timeFilter(date)\n  GROUP BY ALL\n)\nORDER BY time"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "custom": {}
+          "custom": {
+            "filterable": true
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show below",
+                    "url": "/d/quantlab-ticker?${__data.fields.link:raw}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 215
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "What it is"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 330
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Companies or regions"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Metrics"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Points"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First day"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last day"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last new data"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm"
+              },
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Days ago"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": true
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "mode": "candles",
-        "candleStyle": "candles",
-        "includeAllFields": false
-      }
-    },
-    {
-      "id": 2,
-      "title": "Close and adjusted close",
-      "type": "timeseries",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "Adjusted close includes dividends and splits; the gap between the two lines is what was paid out.",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 11
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT time, close, adj_close\nFROM (\n  SELECT CAST(date AS TIMESTAMP) AS time,\n         arg_max(open, ingested_at) AS open, arg_max(high, ingested_at) AS high,\n         arg_max(low, ingested_at) AS low, arg_max(close, ingested_at) AS close,\n         arg_max(adj_close, ingested_at) AS adj_close, arg_max(volume, ingested_at) AS volume\n  FROM read_parquet('/data/bars/*.parquet', union_by_name = true)\n  WHERE ticker = ${ticker:sqlstring} AND $__timeFilter(date)\n  GROUP BY ALL\n)\nORDER BY time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": true
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 3,
-      "title": "Volume",
-      "type": "timeseries",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 11
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT time, volume\nFROM (\n  SELECT CAST(date AS TIMESTAMP) AS time,\n         arg_max(open, ingested_at) AS open, arg_max(high, ingested_at) AS high,\n         arg_max(low, ingested_at) AS low, arg_max(close, ingested_at) AS close,\n         arg_max(adj_close, ingested_at) AS adj_close, arg_max(volume, ingested_at) AS volume\n  FROM read_parquet('/data/bars/*.parquet', union_by_name = true)\n  WHERE ticker = ${ticker:sqlstring} AND $__timeFilter(date)\n  GROUP BY ALL\n)\nORDER BY time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 60,
-            "lineWidth": 0
-          },
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 4,
-      "title": "Wikipedia page views",
-      "type": "timeseries",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "Daily views of the company's Wikipedia page. Empty for ETFs and for names without a mapped page.",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 19
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time,\n       arg_max(value, ingested_at) AS wiki_views\nFROM read_parquet('/data/altdata/wikipedia/*.parquet', union_by_name = true)\nWHERE entity = ${ticker:sqlstring} AND metric = 'wiki_views' AND $__timeFilter(date)\nGROUP BY ALL\nORDER BY time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": true
-          },
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 5,
-      "title": "Wikipedia views, 21-day z-score",
-      "type": "timeseries",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 19
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time,\n       arg_max(value, ingested_at) AS wiki_views_z21\nFROM read_parquet('/data/altdata/wikipedia/*.parquet', union_by_name = true)\nWHERE entity = ${ticker:sqlstring} AND metric = 'wiki_views_z21' AND $__timeFilter(date)\nGROUP BY ALL\nORDER BY time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": true
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 6,
-      "title": "Net short position (% of shares)",
-      "type": "timeseries",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "Sum of publicly disclosed net short positions. Only names covered by the regulator feeds collected so far.",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 27
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time,\n       arg_max(value, ingested_at) AS net_short_pct\nFROM read_parquet('/data/altdata/shorts_eu/*.parquet', union_by_name = true)\nWHERE entity = ${ticker:sqlstring} AND metric = 'net_short_pct' AND $__timeFilter(date)\nGROUP BY ALL\nORDER BY time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": true
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 7,
-      "title": "Number of disclosed short holders",
-      "type": "timeseries",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 27
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time,\n       arg_max(value, ingested_at) AS n_short_holders\nFROM read_parquet('/data/altdata/shorts_eu/*.parquet', union_by_name = true)\nWHERE entity = ${ticker:sqlstring} AND metric = 'n_short_holders' AND $__timeFilter(date)\nGROUP BY ALL\nORDER BY time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": true,
-            "lineInterpolation": "stepAfter"
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 8,
-      "title": "Macro series: $macro",
-      "type": "timeseries",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "Not tied to the ticker. Pick one or several series at the top.",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 35
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "motherduck-duckdb-datasource",
-            "uid": "quantlab-duckdb"
-          },
-          "editorMode": "code",
-          "format": 0,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time, metric,\n       arg_max(value, ingested_at) AS value\nFROM read_parquet('/data/altdata/macro/*.parquet', union_by_name = true)\nWHERE metric IN (${macro:sqlstring}) AND $__timeFilter(date)\nGROUP BY ALL\nORDER BY time"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": true
-          }
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 9,
-      "title": "All alt-data rows for $ticker (latest 500)",
-      "type": "table",
-      "datasource": {
-        "type": "motherduck-duckdb-datasource",
-        "uid": "quantlab-duckdb"
-      },
-      "description": "Every stored value for this ticker, with the time it became known.",
-      "gridPos": {
-        "h": 10,
-        "w": 24,
-        "x": 0,
-        "y": 43
+        "showHeader": true,
+        "cellHeight": "sm"
       },
       "targets": [
         {
@@ -425,16 +332,407 @@
           },
           "editorMode": "code",
           "format": 1,
-          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS date, parse_path(filename)[-2] AS source, metric, value,\n       CAST(known_at AS TIMESTAMP) AS known_at, tier\nFROM read_parquet('/data/altdata/*/*.parquet', filename = true, union_by_name = true)\nWHERE entity = ${ticker:sqlstring} AND $__timeFilter(date)\nORDER BY date DESC, metric\nLIMIT 500"
+          "rawSql": "WITH pick AS (\n  SELECT source, metric, arg_max(entity, points) AS entity, sum(points) AS n\n  FROM read_parquet('/data/dashboard/series.parquet') GROUP BY ALL\n), best AS (SELECT source, arg_max(metric, n) AS metric, arg_max(entity, n) AS entity\n            FROM pick GROUP BY source),\nprice AS (SELECT 'prices: ' || kind AS source, arg_max(path, points) AS path\n          FROM read_parquet('/data/dashboard/prices.parquet') GROUP BY ALL)\nSELECT s.source AS \"Source\", s.description AS \"What it is\", s.entities AS \"Companies or regions\",\n       s.metrics AS \"Metrics\", s.points AS \"Points\",\n       CAST(s.first_date AS TIMESTAMP) AS \"First day\", CAST(s.last_date AS TIMESTAMP) AS \"Last day\",\n       CAST(s.written AS TIMESTAMP) AS \"Last new data\",\n       floor((epoch(now()) - epoch(s.written)) / 86400) AS \"Days ago\",\n       CASE WHEN p.path IS NOT NULL THEN 'var-price=' || p.path\n            ELSE 'var-source=' || s.source || '&var-metric=' || replace(b.metric, ' ', '%20')\n                 || '&var-entity=' || b.entity END\n         || '&from=' || CAST(epoch_ms(CAST(s.last_date AS TIMESTAMP) - INTERVAL 2 YEAR) AS VARCHAR)\n         || '&to=' || CAST(epoch_ms(CAST(s.last_date AS TIMESTAMP) + INTERVAL 1 DAY) AS VARCHAR)\n         AS \"link\"\nFROM read_parquet('/data/dashboard/sources.parquet') s LEFT JOIN best b USING (source) LEFT JOIN price p USING (source)\nORDER BY s.kind DESC, s.source"
         }
-      ],
+      ]
+    },
+    {
+      "id": 2,
+      "type": "row",
+      "title": "Prices",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Selected prices, first day in the window = 100",
+      "description": "Dividends and splits included, each in its own currency. Pick stocks, funds, currencies, commodities or crypto in the Price list at the top.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 9
+      },
       "fieldConfig": {
         "defaults": {
-          "custom": {}
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "spanNulls": true
+          },
+          "decimals": 1,
+          "displayName": "${__field.labels.ticker}"
         },
         "overrides": []
       },
-      "options": {}
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT time, ticker, 100 * p / first_value(p) OVER (PARTITION BY ticker ORDER BY time) AS value\nFROM (SELECT CAST(date AS TIMESTAMP) AS time, ticker, arg_max(adj_close, ingested_at) AS p\n      FROM read_parquet([${price:sqlstring}], union_by_name = true)\n      WHERE $__timeFilter(date) GROUP BY ALL)\nWHERE p > 0 ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "candlestick",
+      "title": "$price",
+      "description": "Daily open, high, low, close and volume as downloaded, in the listing currency (London in pence). Candles: blue up, orange down.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 11
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "mode": "candles+volume",
+        "candleStyle": "candles",
+        "colorStrategy": "open-close",
+        "includeAllFields": false,
+        "colors": {
+          "up": "#338ced",
+          "down": "#e76624"
+        },
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "repeat": "price",
+      "repeatDirection": "h",
+      "maxPerRow": 2,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time,\n       arg_max(open, ingested_at) AS open, arg_max(high, ingested_at) AS high,\n       arg_max(low, ingested_at) AS low, arg_max(close, ingested_at) AS close,\n       arg_max(volume, ingested_at) AS volume\nFROM read_parquet([${price:sqlstring}], union_by_name = true)\nWHERE $__timeFilter(date) GROUP BY ALL ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "row",
+      "title": "Other series: $source",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "$metric",
+      "description": "Source, metric and company or region are the lists at the top. One chart per metric. The newest version of each value. Empty: widen the time range.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "spanNulls": true
+          },
+          "displayName": "${__field.labels.entity}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "repeat": "metric",
+      "repeatDirection": "h",
+      "maxPerRow": 2,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT time, entity, sum(v) AS value\nFROM (SELECT CAST(date AS TIMESTAMP) AS time, entity, metric, arg_max(value, ingested_at) AS v\n      FROM read_parquet('/data/altdata/${source:raw}/*.parquet', union_by_name = true)\n      WHERE entity IN (${entity:sqlstring}) AND split_part(metric, '|', 1) IN (${metric:sqlstring})\n        AND $__timeFilter(date) GROUP BY ALL)\nGROUP BY ALL ORDER BY time"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Everything stored about the selected prices",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Series per company",
+      "description": "Every series we have on the companies picked in the Price list. Click a metric to chart it above.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          },
+          "noValue": "No other data on this one"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Metric"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show below",
+                    "url": "/d/quantlab-ticker?${__data.fields.link:raw}&${price:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Points"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First day"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last day"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD"
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "SELECT s.entity_label AS \"Company\", s.source AS \"Source\", s.metric AS \"Metric\",\n       s.points AS \"Points\", CAST(s.first_date AS TIMESTAMP) AS \"First day\",\n       CAST(s.last_date AS TIMESTAMP) AS \"Last day\", s.last_value AS \"Last value\",\n       'var-source=' || s.source || '&var-metric=' || replace(replace(s.metric, '&', '%26'), ' ', '%20')\n         || '&var-entity=' || s.entity AS \"link\"\nFROM read_parquet('/data/dashboard/series.parquet') s\nJOIN read_parquet('/data/dashboard/prices.parquet') p ON p.ticker = s.entity\nWHERE p.path IN (${price:sqlstring})\n  AND s.source NOT IN ('disasters', 'grid_frequency', 'macro', 'outages_gb', 'power_prices', 'weather_eu')\nORDER BY s.entity, s.source, s.metric"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Collection log",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Rows collected per day",
+      "description": "Rows written per day (UTC) and source. A source without new or changed values writes nothing. Log scale: a first download is far larger than a day.",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "quantlab-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 24,
+        "h": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "spanNulls": true,
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          },
+          "decimals": 0,
+          "displayName": "${__field.labels.source}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "quantlab-duckdb"
+          },
+          "editorMode": "code",
+          "format": 0,
+          "rawSql": "SELECT CAST(date AS TIMESTAMP) AS time, source, rows AS value\nFROM read_parquet('/data/dashboard/collected.parquet') WHERE $__timeFilter(date) ORDER BY time"
+        }
+      ]
     }
   ]
 }
