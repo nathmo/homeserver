@@ -15,10 +15,9 @@ services:
     environment:
       OLLAMA_KEEP_ALIVE: 30m
       OLLAMA_MAX_LOADED_MODELS: 1
-      # 32k gives Open WebUI chats room for longer conversations. q8_0 KV cache
-      # (needs flash attention) halves its VRAM use; intended for the 9B Q4
-      # model on the 12 GB RTX 3060.
-      OLLAMA_CONTEXT_LENGTH: 32768
+      # Large context for Open WebUI. q8_0 KV cache (needs flash attention)
+      # keeps the 9B Q4 model within the 12 GB RTX 3060's VRAM budget.
+      OLLAMA_CONTEXT_LENGTH: 262144
       OLLAMA_FLASH_ATTENTION: "1"
       OLLAMA_KV_CACHE_TYPE: q8_0
     volumes:
