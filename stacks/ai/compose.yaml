@@ -9,7 +9,7 @@ networks:
   sandbox: { external: true }   # to the LLM's workbench (stacks/sandbox)
 services:
   ollama:
-    image: ollama/ollama:0.40.25
+    image: ollama/ollama:0.40.26
     container_name: ollama
     restart: unless-stopped
     environment:
@@ -29,7 +29,7 @@ services:
     devices: [nvidia.com/gpu=all]
     networks: [internal, llm]
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.13.5
+    image: ghcr.io/open-webui/open-webui:v0.14.3
     container_name: open-webui
     restart: unless-stopped
     depends_on: [ollama, searxng]
