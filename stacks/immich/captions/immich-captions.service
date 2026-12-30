@@ -1,0 +1,16 @@
+[Unit]
+Description=Local-AI descriptions for the Immich library
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+User=nemo
+ExecStart=/usr/bin/python3 /home/nemo/immich-captions/caption.py
+TimeoutStartSec=infinity
+# Immich or Ollama away: try again later, progress is kept in state.db
+Restart=on-failure
+RestartSec=600
+
+[Install]
+WantedBy=multi-user.target

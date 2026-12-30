@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ssh nemo@192.168.3.139 'ls -l /dev/sda; id; which udisksctl bmaptool dd; df -h ~ | tail -1')"
+    ]
+  }
+}
