@@ -18,6 +18,7 @@ services:
       - /srv/homelab/stacks/platform/homepage/widgets.yaml:/app/config/widgets.yaml:ro
       - /srv/homelab/stacks/platform/homepage/docker.yaml:/app/config/docker.yaml:ro
       - /srv/homelab/stacks/platform/homepage/bookmarks.yaml:/app/config/bookmarks.yaml:ro
+      - /srv/homelab/stacks/platform/homepage/custom.js:/app/config/custom.js:ro   # hard-coded pool total
       - /var/run/docker.sock:/var/run/docker.sock:ro   # container status dots
       - /mnt/data:/mnt/data:ro                         # disk usage widget
     networks: [proxy]
