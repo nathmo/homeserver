@@ -5,7 +5,7 @@
     cputemp: true
     uptime: true
 - resources:
-    label: Data pool (tank, 10 TB)
+    label: Data pool (tank, 3 × 10 TB, ~20 TB)
     disk: /mnt/data          # free space shown = what is left in the whole ZFS pool
     expanded: true
 - resources:
