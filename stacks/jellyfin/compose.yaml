@@ -154,33 +154,19 @@ services:
       <<: *arr-env
       USER: ${ARR_USERNAME}
       PASS: ${ARR_PASSWORD}
-      PEERPORT: 51413                  # VPN mode: remove (Gluetun sets the forwarded port)
     volumes:
       - /srv/appdata/jellyfin/transmission:/config
       - /mnt/data/media:/data
       - /mnt/scratch/transmission:/incomplete
-    # --- Direct mode (now): peers see the home IP. To go through ProtonVPN
-    # (README "Torrents through ProtonVPN"), networks/ports/labels below become:
-    #     network_mode: service:gluetun
-    #     depends_on: [gluetun]
-    networks:
-      proxy: {}
-      share: { ipv4_address: 172.30.81.25 }
-    ports:                             # peer port; forwarding it on the router is optional
-      - "${LAN_IP}:51413:51413/tcp"
-      - "${LAN_IP}:51413:51413/udp"
-    labels:
-      traefik.enable: "true"
-      traefik.docker.network: proxy
-      traefik.http.routers.transmission.rule: Host(`transmission.${DOMAIN}`)
-      traefik.http.services.transmission.loadbalancer.server.port: "9091"
+    # ProtonVPN mode: Transmission lives in gluetun's network namespace and has
+    # no other way out. Gluetun sets the forwarded peer port.
+    network_mode: service:gluetun
+    depends_on: [gluetun]
 
   gluetun:
-    # ProtonVPN tunnel for Transmission. Off (its profile "vpn" is never
-    # enabled) until switched on: README "Torrents through ProtonVPN". Then
+    # ProtonVPN tunnel for Transmission (README "Torrents through ProtonVPN").
     # Transmission lives in this container's network and has no other way out:
     # if the tunnel drops, torrents stop instead of leaking the home IP.
-    profiles: [vpn]
     image: qmcgaw/gluetun:v3.41.3
     container_name: gluetun
     restart: unless-stopped
