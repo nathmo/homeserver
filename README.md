@@ -45,7 +45,7 @@ stacks/<name>/        one Compose project per service group
 | --- | --- | --- | --- |
 | `tank/documents` | code, CAD, KiCad, PDFs | two-way | yes |
 | `tank/notes` | Obsidian vault | two-way (+ phone) | yes |
-| `tank/music` | music library | two-way | yes |
+| `tank/music` | music library, with Aurral's downloads in `_aurral` | two-way | yes |
 | `tank/photos/archive` | your photo folders | two-way | yes |
 | `tank/photos/immich` | phone uploads (Immich) | read-only | yes |
 | `tank/paperless` | paperless originals | read-only | yes |
@@ -55,7 +55,7 @@ stacks/<name>/        one Compose project per service group
 | `tank/games` | Minecraft worlds | no | yes |
 | `tank/mail` | mail archive + IMAP folders (Maildir) | no | yes |
 | `tank/archive` | saved web pages | no | yes |
-| `tank/aurral` | music downloaded by Aurral | no | yes |
+| `tank/aurral` | Aurral's work folder (its songs are in `tank/music/_aurral`) | no | yes |
 | `tank/media` | films, series, downloads | no | no |
 | `tank/kiwix` | offline Wikipedia | no | no |
 

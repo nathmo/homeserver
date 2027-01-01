@@ -1,6 +1,7 @@
-# Navidrome plays tank/music (your collection) and tank/aurral (what Aurral
-# downloads, shown as the folder _aurral). Aurral reads the collection but never
-# changes it, and its downloads stay out of the Syncthing music share.
+# One library, tank/music, on every device (Syncthing share "music"). Aurral
+# downloads into its folder _aurral (Artist/Album/07 - Title: its naming is
+# fixed) and sees the rest read-only. Its temporary flow songs (_aurral/_flows)
+# are not synced: tank/music/.stignore on nautilus.
 name: music
 networks:
   proxy: { external: true }
@@ -17,8 +18,6 @@ services:
     volumes:
       - /srv/appdata/music/navidrome:/data
       - /mnt/data/music:/music:ro
-      # mount point: the empty folder tank/music/_aurral
-      - /mnt/data/aurral/downloads/aurral:/music/_aurral:ro
     networks: [proxy]
     labels:
       traefik.enable: "true"
@@ -35,8 +34,10 @@ services:
     volumes:
       - /srv/appdata/music/aurral/config:/config
       - /mnt/data/aurral:/data
+      - /mnt/data/music/_aurral:/data/downloads/aurral
       - /mnt/data/music:/music:ro
       - /mnt/data/media/torrents/music:/data/torrents/music:ro   # same path as in Transmission
+    tmpfs: ["/music/_aurral:size=64k"]   # hides its own downloads from the read-only collection
     networks: [proxy]
     labels:
       traefik.enable: "true"
