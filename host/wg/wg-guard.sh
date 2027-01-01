@@ -22,6 +22,8 @@ build() {
     $I -A WGGUARD -s "$WG_CIDR" -d "$DNS_IP" -p $p --dport 53 -j ACCEPT
   done
   $I -A WGGUARD -d "$WG_CIDR" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  # ADMIN_SRC: tunnel address(es) of the admin's device(s); they may open connections to any client (IT support)
+  for a in ${ADMIN_SRC:-}; do $I -A WGGUARD -s "$a" -d "$WG_CIDR" -j ACCEPT; done
   $I -A WGGUARD -s "$WG_CIDR" -j DROP          # anything else from a client, incl. client-to-client
   $I -A WGGUARD -d "$WG_CIDR" -j DROP          # nothing may open a connection to a client
   $I -N WGIN 2>/dev/null || $I -F WGIN

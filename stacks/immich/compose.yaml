@@ -145,6 +145,7 @@ services:
       INIT_ALLOWED_IPS: 10.82.0.1/32      # clients route only the gateway, not their internet
       WG_CIDR: 10.82.0.0/24
       WG_GW: 10.82.0.1
+      ADMIN_SRC: "10.82.0.4"          # admin's device: IT support, may reach any tunnel client
       SHARE_CIDR: 172.30.82.0/24
       DNS_IP: 172.30.82.53            # profiles use DNS = WG_GW: same names as at home (jellyfin.home.aperture.blue -> gateway)
       FORWARDS: "80>172.30.82.5:80 443>172.30.82.5:443 2283>172.30.82.10:2283"
