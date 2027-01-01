@@ -26,6 +26,7 @@
 
 - Music:
     - Navidrome:      { href: https://music.home.aperture.blue, icon: navidrome.svg, description: "music.home.aperture.blue", server: local, container: navidrome }
+    - Soulseek:       { href: https://slskd.home.aperture.blue, icon: slskd.svg, description: "slskd.home.aperture.blue", server: local, container: slskd }
     - Aurral:         { href: https://aurral.home.aperture.blue, icon: mdi-music-box-multiple, description: "aurral.home.aperture.blue", server: local, container: aurral }
 
 - Files:

@@ -163,10 +163,45 @@ services:
     network_mode: service:gluetun
     depends_on: [gluetun]
 
+  slskd:
+    # Soulseek for Aurral (stacks/music), here because it must live in gluetun's
+    # network, like Transmission: no tunnel, no network. It shares the whole
+    # music library read-only. Proton gives one incoming port and Transmission has
+    # it, so slskd only connects outwards: users who can't either are unreachable.
+    image: slskd/slskd:0.26.2
+    container_name: slskd
+    restart: unless-stopped
+    user: 1000:1000
+    environment:
+      TZ: ${TZ}
+      SLSKD_NO_HTTPS: "true"
+      SLSKD_NO_VERSION_CHECK: "true"
+      SLSKD_USERNAME: admin
+      SLSKD_PASSWORD: ${SLSKD_PASSWORD}
+      SLSKD_API_KEY: ${SLSKD_API_KEY}              # for Aurral
+      SLSKD_SLSK_USERNAME: ${SLSK_USERNAME}        # Soulseek creates the account at first login
+      SLSKD_SLSK_PASSWORD: ${SLSK_PASSWORD}
+      SLSKD_VPN: "true"                            # connect only while gluetun says the tunnel is up
+      SLSKD_VPN_GLUETUN_URL: http://127.0.0.1:8000
+      SLSKD_DOWNLOADS_DIR: /data/slskd/complete    # same path in Aurral
+      SLSKD_INCOMPLETE_DIR: /incomplete
+      SLSKD_SHARED_DIR: /music;!/music/_aurral/_playlists
+      SLSKD_SHARE_FILTER: \.(m3u|webp|tmp|ini|db|stignore)$$
+      SLSKD_SHARE_CACHE_RETENTION: 1440            # minutes: rescan daily
+      SLSKD_UPLOAD_SLOTS: 10
+      SLSKD_UPLOAD_SPEED_LIMIT: 2000               # KiB/s, all uploads together
+    volumes:
+      - /srv/appdata/jellyfin/slskd:/app
+      - /mnt/data/aurral/slskd:/data/slskd
+      - /mnt/scratch/slskd:/incomplete
+      - /mnt/data/music:/music:ro
+    network_mode: service:gluetun
+    depends_on: [gluetun]
+
   gluetun:
-    # ProtonVPN tunnel for Transmission (README "Torrents through ProtonVPN").
-    # Transmission lives in this container's network and has no other way out:
-    # if the tunnel drops, torrents stop instead of leaking the home IP.
+    # ProtonVPN tunnel for Transmission and slskd (README "Torrents through ProtonVPN").
+    # They live in this container's network and have no other way out:
+    # if the tunnel drops, they stop instead of leaking the home IP.
     image: qmcgaw/gluetun:v3.41.3
     container_name: gluetun
     restart: unless-stopped
@@ -188,13 +223,17 @@ services:
       - /srv/appdata/jellyfin/gluetun:/gluetun
       - /srv/homelab/stacks/jellyfin/transmission-port:/gluetun-hooks/transmission-port:ro
     networks:
-      proxy: { aliases: [transmission] }          # Sonarr/Radarr keep using http://transmission:9091
+      proxy: { aliases: [transmission, slskd] }   # Sonarr/Radarr: http://transmission:9091, Aurral: http://slskd:5030
       share: { ipv4_address: 172.30.81.25 }       # friends' VPN keeps reaching Transmission
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy
       traefik.http.routers.transmission.rule: Host(`transmission.${DOMAIN}`)
+      traefik.http.routers.transmission.service: transmission
       traefik.http.services.transmission.loadbalancer.server.port: "9091"
+      traefik.http.routers.slskd.rule: Host(`slskd.${DOMAIN}`)
+      traefik.http.routers.slskd.service: slskd
+      traefik.http.services.slskd.loadbalancer.server.port: "5030"
 
   friends-web:
     # HTTPS entry for this gateway's clients: same names as at home + start page
