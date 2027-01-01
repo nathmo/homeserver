@@ -15,6 +15,7 @@ committed `.env.example`, and the real `.env` is ignored by git.
 | `bin/creds [filter]` | print generated logins (address, user, password) |
 | `bin/set-secret <stack> KEY` | store a secret you type (hidden), pushes it to Portainer |
 | `bin/portainer-deploy <stack>` | create / redeploy a stack in Portainer |
+| `bin/hermes-matrix-login` | give the Hermes agent read access to your Matrix chats |
 | `bin/setup-media` | wire Jellyfin, Radarr, Sonarr, Prowlarr, Bazarr, Seerr, SABnzbd, Transmission together |
 | `bin/setup-uptime` | add a monitor per service and ntfy alerts to Uptime Kuma |
 | `git pull --ff-only` | take the latest repo (nothing pulls automatically) |

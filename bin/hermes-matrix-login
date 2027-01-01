@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Usage: bin/hermes-matrix-login
+# Logs in to your Matrix account as a separate device ("hermes-reader") and
+# stores its token for the read-only proxy of stacks/hermes. Your password is
+# not stored. To revoke: Element > Settings > Sessions > sign out hermes-reader.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+read -rp "Matrix user (without @ and domain): " user
+read -rsp "Password: " pass; echo
+token=$(U=$user P=$pass jq -n '{type:"m.login.password", identifier:{type:"m.id.user", user:env.U},
+           password:env.P, initial_device_display_name:"hermes-reader"}' \
+  | docker exec -i synapse curl -sS --data-binary @- http://localhost:8008/_matrix/client/v3/login \
+  | jq -r '.access_token // error(.error)')
+printf '%s\n' "$token" | bin/set-secret hermes MATRIX_READER_TOKEN

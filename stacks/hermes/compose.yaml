@@ -1,0 +1,64 @@
+# Hermes Agent (Nous Research) on the local Ollama model, talked to over Telegram.
+# It runs commands inside its own container (with LAN access), reads and writes
+# the Obsidian vault, and reads Matrix through a read-only proxy. See README.md.
+name: hermes
+networks:
+  internal: {}                   # internet + LAN
+  llm: { external: true }        # Ollama
+  reader: {}                     # hermes -> matrix-reader
+  matrix:                        # matrix-reader -> synapse; hermes is NOT on it
+    name: matrix_internal
+    external: true
+services:
+  hermes-init:
+    # Seeds the config on first start (never overwrites your edits); the skill
+    # is refreshed from the repo every time.
+    image: nginx:1.30-alpine
+    container_name: hermes-init
+    restart: "no"
+    network_mode: none
+    entrypoint: [sh, -c]
+    command:
+      - |
+        set -e
+        [ -e /data/config.yaml ] || cp /repo/config.yaml /data/config.yaml
+        [ -e /data/SOUL.md ] || cp /repo/SOUL.md /data/SOUL.md
+        mkdir -p /data/skills/homelab/matrix-messages
+        cp /repo/skill/* /data/skills/homelab/matrix-messages/
+        chown -R 1000:1000 /data/skills /data/config.yaml /data/SOUL.md
+    volumes:
+      - /srv/appdata/hermes:/data
+      - /srv/homelab/stacks/hermes:/repo:ro
+  hermes:
+    image: nousresearch/hermes-agent:v1.1.3
+    container_name: hermes
+    restart: unless-stopped
+    command: gateway run
+    depends_on:
+      hermes-init: { condition: service_completed_successfully }
+    environment:
+      HERMES_UID: 1000           # same owner as the vault files
+      HERMES_GID: 1000
+      TZ: ${TZ}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS:-}
+      OBSIDIAN_VAULT_PATH: /vault
+    volumes:
+      - /srv/appdata/hermes:/opt/data
+      - /mnt/data/notes:/vault
+    extra_hosts: ["nautilus:${LAN_IP}"]
+    shm_size: 1g                 # its headless browser
+    cpus: 6
+    mem_limit: 8g
+    networks: [internal, llm, reader]
+  matrix-reader:
+    # Holds the Matrix access token so the agent never sees it, and lets only
+    # reading requests through.
+    image: nginx:1.30-alpine
+    container_name: matrix-reader
+    restart: unless-stopped
+    environment:
+      MATRIX_READER_TOKEN: ${MATRIX_READER_TOKEN:-}
+    volumes:
+      - /srv/homelab/stacks/hermes/matrix-reader.conf:/etc/nginx/templates/default.conf.template:ro
+    networks: [reader, matrix]

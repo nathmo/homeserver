@@ -1,0 +1,20 @@
+# Copied to /srv/appdata/hermes/config.yaml on first start only.
+_config_version: 69
+model:
+  provider: custom
+  base_url: http://ollama:11434/v1
+  api_key: ollama              # Ollama has no login; any value
+  default: qwen4:35b-a3b-q4_K_M
+  context_length: 131072       # same as OLLAMA_CONTEXT_LENGTH, so no model reload
+  ollama_num_ctx: 131072
+terminal:
+  backend: local               # "local" = inside the hermes container
+  cwd: /opt/data/workspace
+approvals:
+  mode: manual                 # risky commands wait for your yes on Telegram
+  timeout: 300
+security:
+  allow_private_urls: true     # let web tools reach the LAN
+browser:
+  allow_private_urls: true
+unauthorized_dm_behavior: ignore
