@@ -5,8 +5,8 @@
     cputemp: true
     uptime: true
 - resources:
-    label: Data pool (tank, 3 × 10 TB, ~20 TB)
-    disk: /mnt/data          # free space shown = what is left in the whole ZFS pool
+    label: Data pool (tank, 3 × 10 TB)
+    disk: /mnt/data          # free = whole pool; "total" = free only (ZFS root dataset), not the pool size
     expanded: true
 - resources:
     label: System NVMe
