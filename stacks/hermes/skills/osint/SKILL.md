@@ -6,7 +6,8 @@ version: 1.0.0
 
 # OSINT: BBOT and SpiderFoot
 
-Run with the terminal tool:
+Run with the terminal tool (not `execute_code`). The logins are already in the
+environment: never ask the user for a password or key to reach these tools.
 
     B="sh /opt/data/skills/homelab/nautilus-monitor/nautilus bbot"
     S="python3 /opt/data/skills/homelab/osint/spiderfoot.py"
@@ -44,7 +45,7 @@ https://osint.home.aperture.blue.
     $S list
     $S scan "Example passive" example.com                # --usecase passive is the default
     $S scan "Mail check" jane@example.com
-    $S scan "Handle" somehandle --quoted                 # username or "First Last"
+    $S scan "Handle" somehandle                          # username or "First Last"
     $S scan "Phone" +41790000000
     $S status <id>                                       # state, result types, correlations
     $S results <id> --type EMAILADDR                     # types are listed by status

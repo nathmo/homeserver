@@ -27,18 +27,23 @@ def check(answer):
 
 
 def scans(_):
-    for row in call("/scanlist"):
+    rows = call("/scanlist")
+    for row in rows:
         risks = " ".join(f"{k}={v}" for k, v in row[8].items() if v)
         print(f"{row[0]}  {row[6]:<16} {row[3]}  {row[7]:>6} results  {row[1]} ({row[2]}) {risks}")
 
+    print(f"({len(rows)} scans)")
+
 
 def start(args):
-    target = args.target
-    # SpiderFoot reads a bare word as nothing: names and usernames go in quotes.
-    if args.quoted:
-        target = f'"{target}"'
-    answer = call("/startscan", {"scanname": args.name, "scantarget": target, "modulelist": args.modules,
+    def launch(target):
+        return call("/startscan", {"scanname": args.name, "scantarget": target, "modulelist": args.modules,
                                  "typelist": "", "usecase": "" if args.modules else USECASES[args.usecase]}, post=True)
+
+    answer = launch(args.target)
+    # SpiderFoot only takes a username or a person's name in quotes.
+    if answer and answer[1] == "Unrecognised target type.":
+        answer = launch(f'"{args.target}"')
     if not answer or answer[0] != "SUCCESS":
         sys.exit(f"spiderfoot: {answer[1] if answer else 'no answer'}")
     print("started, scan id", answer[1])
@@ -109,7 +114,6 @@ def main():
     sub = command(start, "scan", "name", "target")
     sub.add_argument("--usecase", default="passive", choices=list(USECASES))
     sub.add_argument("--modules", default="", help="comma separated sfp_ names, instead of a use case")
-    sub.add_argument("--quoted", action="store_true", help="target is a person's name or a username")
     command(status, "status", "id")
     command(results, "results", "id", paged=True).add_argument("--type", default="ALL")
     command(search, "search", "text", paged=True)

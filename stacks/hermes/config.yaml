@@ -10,6 +10,11 @@ model:
 terminal:
   backend: local               # "local" = inside the hermes container
   cwd: /opt/data/workspace
+  env_passthrough:             # logins the skills need; stripped from code runs otherwise
+    - SPIDERFOOT_URL
+    - SPIDERFOOT_PASSWORD
+    - DAV_URL
+    - DAV_PASSWORD
 approvals:
   mode: manual                 # risky commands wait for your yes on Telegram
   timeout: 300
