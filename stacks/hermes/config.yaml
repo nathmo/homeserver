@@ -18,3 +18,11 @@ security:
 browser:
   allow_private_urls: true
 unauthorized_dm_behavior: ignore
+stt:                           # voice messages are transcribed on the server
+  enabled: true
+  provider: local
+  language: ""                 # detect per message (English or French)
+tts:                           # spoken replies (/voice), generated on the server
+  provider: piper
+  piper:
+    voice: en_US-lessac-medium

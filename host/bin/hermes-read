@@ -4,7 +4,7 @@
 Run as root by hermes-monitor (forced SSH command). Nothing here writes, and
 credentials are kept out on a best-effort basis: secret-looking paths, tables and
 columns are refused, and output is masked."""
-import json, os, re, shlex, sqlite3, stat, subprocess, sys, time, urllib.request, urllib.error
+import base64, json, os, re, shlex, sqlite3, stat, subprocess, sys, time, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 
 ROOTS = ("/srv/homelab", "/srv/appdata", "/srv/models", "/var/log", "/etc", "/mnt/data", "/mnt/scratch")
@@ -215,12 +215,16 @@ def downloads():
         url = f"http://{address('transmission')}:9091/transmission/rpc"
         body = json.dumps({"method": "torrent-get", "arguments": {"fields":
                           ["name", "percentDone", "rateDownload", "eta", "status", "errorString"]}}).encode()
+        with open("/srv/homelab/stacks/jellyfin/.env") as handle:
+            env = dict(line.strip().split("=", 1) for line in handle if "=" in line)
+        login = {"Authorization": "Basic " + base64.b64encode(
+                 f"{env['ARR_USERNAME']}:{env['ARR_PASSWORD']}".encode()).decode()}
         try:
-            reply = get(url, data=body)
+            reply = get(url, login, body)
         except urllib.error.HTTPError as error:
             if error.code != 409:
                 raise
-            reply = get(url, {"X-Transmission-Session-Id": error.headers["X-Transmission-Session-Id"]}, body)
+            reply = get(url, {**login, "X-Transmission-Session-Id": error.headers["X-Transmission-Session-Id"]}, body)
         state = ("stopped", "check queued", "checking", "queued", "downloading", "seed queued", "seeding")
         torrents = reply["arguments"]["torrents"]
         for t in sorted(torrents, key=lambda t: t["percentDone"])[:60]:
