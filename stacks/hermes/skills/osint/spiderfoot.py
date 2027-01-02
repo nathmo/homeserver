@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""SpiderFoot scans through its web UI's JSON endpoints, standard library only."""
+import argparse, base64, html, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+
+BASE = os.environ.get("SPIDERFOOT_URL", "https://spiderfoot.home.aperture.blue").rstrip("/")
+LOGIN = base64.b64encode(f"admin:{os.environ.get('SPIDERFOOT_PASSWORD', '')}".encode()).decode()
+
+
+def call(path, params=None, post=False):
+    query = urllib.parse.urlencode(params or {})
+    url = BASE + path + ("" if post or not query else "?" + query)
+    request = urllib.request.Request(url, query.encode() if post else None,
+                                     {"Authorization": "Basic " + LOGIN, "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=120) as reply:
+        text = reply.read().decode()
+    return json.loads(text) if text.strip() else None
+
+
+def check(answer):
+    if isinstance(answer, dict) and "error" in answer:
+        sys.exit(f"spiderfoot: {answer['error']}")
+    return answer
+
+
+def scans(_):
+    for row in call("/scanlist"):
+        risks = " ".join(f"{k}={v}" for k, v in row[8].items() if v)
+        print(f"{row[0]}  {row[6]:<16} {row[3]}  {row[7]:>6} results  {row[1]} ({row[2]}) {risks}")
+
+
+def start(args):
+    target = args.target
+    # SpiderFoot reads a bare word as nothing: names and usernames go in quotes.
+    if args.quoted:
+        target = f'"{target}"'
+    answer = call("/startscan", {"scanname": args.name, "scantarget": target, "modulelist": args.modules,
+                                 "typelist": "", "usecase": "" if args.modules else args.usecase}, post=True)
+    if not answer or answer[0] != "SUCCESS":
+        sys.exit(f"spiderfoot: {answer[1] if answer else 'no answer'}")
+    print("started, scan id", answer[1])
+
+
+def status(args):
+    info = call("/scanstatus", {"id": args.id})
+    if not info:
+        sys.exit("spiderfoot: no such scan")
+    print(f"{info[0]} ({info[1]}): {info[5]}; started {info[3]}; findings by risk: {info[6]}")
+    print("type (count, unique)")
+    for row in call("/scansummary", {"id": args.id, "by": "type"}):
+        print(f"  {row[0]:<40} {row[3]:>6} {row[4]:>6}  {row[1]}")
+    for row in call("/scancorrelations", {"id": args.id}):
+        print(f"correlation [{row[3]}] {row[1]}")
+
+
+def show(rows, args):
+    for row in rows[args.offset:args.offset + args.limit]:
+        yield row
+    print(f"({args.offset + 1}-{min(args.offset + args.limit, len(rows))} of {len(rows)})")
+
+
+def results(args):
+    rows = check(call("/scaneventresults", {"id": args.id, "eventType": args.type}))
+    for row in show(rows, args):
+        print(f"{row[10]} | {html.unescape(row[1])[:400]} | from {html.unescape(row[2])[:100]} | {row[3]}")
+
+
+def search(args):
+    rows = check(call("/search", {"value": f"*{args.text}*"}, post=True)) or []
+    for row in show(rows, args):
+        print(" | ".join(html.unescape(str(v))[:200] for v in row[:8]))
+
+
+def stop(args):
+    check(call("/stopscan", {"id": args.id}))
+    print("stop requested")
+
+
+def delete(args):
+    check(call("/scandelete", {"id": args.id}))
+    print("deleted")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True)
+
+    def command(function, name, *words, paged=False):
+        sub = commands.add_parser(name)
+        sub.set_defaults(run=function)
+        for word in words:
+            sub.add_argument(word)
+        if paged:
+            sub.add_argument("--limit", type=int, default=100)
+            sub.add_argument("--offset", type=int, default=0)
+        return sub
+
+    command(scans, "list")
+    sub = command(start, "scan", "name", "target")
+    sub.add_argument("--usecase", default="passive", choices=["passive", "footprint", "investigate", "all"])
+    sub.add_argument("--modules", default="", help="comma separated sfp_ names, instead of a use case")
+    sub.add_argument("--quoted", action="store_true", help="target is a person's name or a username")
+    command(status, "status", "id")
+    command(results, "results", "id", paged=True).add_argument("--type", default="ALL")
+    command(search, "search", "text", paged=True)
+    command(stop, "stop", "id")
+    command(delete, "delete", "id")
+    args = parser.parse_args()
+    try:
+        args.run(args)
+    except urllib.error.URLError as error:
+        sys.exit(f"spiderfoot: {error}")
+
+
+if __name__ == "__main__":
+    main()

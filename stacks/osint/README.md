@@ -72,6 +72,10 @@ settings, API keys under Settings) is in
 Portainer builds it from upstream's last commit (2023, the project is
 dormant) on deploy; the first build takes a few minutes.
 
+## From Iris
+
+The hermes assistant can run both (stacks/hermes/README.md, "OSINT").
+
 ## Graph view (later)
 
 BBOT can also write to Neo4j (`-om neo4j`) for a clickable graph of what it

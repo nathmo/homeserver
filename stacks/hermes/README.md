@@ -13,7 +13,7 @@ bin/portainer-deploy hermes
 # Telegram: create a bot with @BotFather; @userinfobot tells you your numeric id
 bin/set-secret hermes TELEGRAM_BOT_TOKEN TELEGRAM_ALLOWED_USERS
 bin/hermes-matrix-login          # asks your Matrix password
-bin/hermes-monitor-setup         # read-only SSH view of nautilus
+bin/hermes-monitor-setup         # read-only SSH view of nautilus, BBOT scans
 ```
 Then open your bot in Telegram and send `/start`.
 
@@ -24,6 +24,7 @@ Then open your bot in Telegram and send `/start`.
 | Commands | in its own container: no Docker socket |
 | nautilus | read-only: monitoring, logs, files, databases, download queues (`host/bin/hermes-monitor`, `hermes-read`); credentials refused, best effort |
 | Network | internet and LAN |
+| OSINT | start, stop, delete and read BBOT and SpiderFoot scans (skills/osint) |
 | Obsidian | `/mnt/data/notes` read-write (hourly snapshots); its notes go in `LLM/` |
 | Matrix | read and search your account; cannot send (see matrix-reader.conf) |
 
@@ -39,6 +40,18 @@ from your notes or messages leaves the house.
 `bin/hermes-dav-setup` creates the Radicale account `iris`, which can read and
 edit items of `nathann` but not delete whole collections
 (stacks/calendar/config/rights; restart radicale after changing it).
+
+## OSINT
+BBOT goes through the SSH channel: `host/bin/hermes-osint` builds the command
+line itself, so Iris chooses targets, presets and passive/safe/active but cannot
+pass bbot options. SpiderFoot is used through its web API with the admin login,
+which also reaches its settings and the API keys stored there. Passive scans
+start on request; she is told to ask before any scan that touches the target
+(an instruction, not a wall). Give her the SpiderFoot password once:
+```sh
+grep '^SPIDERFOOT_PASSWORD=' stacks/osint/.env >> stacks/hermes/.env  # no SPIDERFOOT_PASSWORD line there yet
+bin/portainer-deploy hermes
+```
 
 ## Config
 `/srv/appdata/hermes/config.yaml` and `SOUL.md` are seeded from this folder once,

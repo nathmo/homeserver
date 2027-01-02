@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""BBOT scans for the Hermes agent: start, follow, stop, delete, read results.
+
+Run as root by hermes-monitor (forced SSH command). bbot's options can load
+code, read files and override any setting, so the client never passes options:
+only checked names and targets go into a fixed command line."""
+import os, re, shutil, signal, subprocess, sys, time
+
+SCANS = "/srv/appdata/osint/scans"
+MAX_RUNNING = 2
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,60}")
+WORD = re.compile(r"[a-z0-9][a-z0-9_-]*")                # preset, module: never a path
+TARGET = re.compile(r"(USER:|ORG:)?[A-Za-z0-9][A-Za-z0-9_.@:/+-]{1,250}")
+MODES = {"passive": ["-rf", "passive"], "safe": ["-rf", "safe"], "active": []}
+HELP = """BBOT commands:
+  presets | flags | modules          what can be scanned with
+  scan <name> <passive|safe|active> <preset[,preset]> <target> [target ...]
+  list                               scans, and which are running
+  status <name>                      running or not, result files, end of the log
+  results <name> [file] [from]       a result file (default subdomains.txt), 300 lines
+  stop <name>
+  delete <name>                      removes the scan folder"""
+
+
+def die(message):
+    sys.exit("hermes-osint: " + message)
+
+
+def bbot(*args):
+    return ["docker", "exec", "bbot", "bbot", *args]
+
+
+def running():
+    """{scan name: host pids of the processes started with -n <name>}."""
+    out = subprocess.check_output(["docker", "top", "bbot", "-eo", "pid,args"], text=True)
+    found = {}
+    for line in out.splitlines()[1:]:
+        pid, _, args = line.strip().partition(" ")
+        match = re.search(r"bbot -y -n (\S+) ", args)
+        if match:
+            found.setdefault(match.group(1), []).append(int(pid))
+    return found
+
+
+def folder(name):
+    if not NAME.fullmatch(name):
+        die("scan name: letters, digits, - and _")
+    return os.path.join(SCANS, name)
+
+
+def existing(name):
+    path = folder(name)
+    if not os.path.isdir(path) or os.path.islink(path):
+        die(f"no such scan: {name}")
+    return path
+
+
+def scan(name, mode, presets, *targets):
+    if os.path.exists(folder(name)) or name in running():
+        die(f"a scan named {name} exists: pick another name")
+    if mode not in MODES:
+        die("mode: passive, safe or active")
+    presets = presets.split(",")
+    if not all(WORD.fullmatch(p) for p in presets):
+        die("preset names only; see: presets")
+    if not targets or len(targets) > 20:
+        die("1 to 20 targets")
+    for target in targets:
+        if not TARGET.fullmatch(target) or ".." in target:
+            die(f"bad target: {target}")
+        # bbot reads a target that is a file: refuse those
+        if subprocess.run(["docker", "exec", "bbot", "test", "-e", target]).returncode == 0:
+            die(f"bad target (a file in the container): {target}")
+    if len(running()) >= MAX_RUNNING:
+        die(f"{MAX_RUNNING} scans already running; wait or stop one")
+    command = bbot("-y", "-n", name, "-t", *targets, "-p", *presets, *MODES[mode])
+    # A dry run first, so that a wrong preset is reported instead of dying unseen.
+    check = subprocess.run(command + ["--dry-run"], capture_output=True, text=True, timeout=120)
+    if check.returncode or "[ERRR]" in check.stderr + check.stdout:
+        die("bbot refused:\n" + (check.stderr + check.stdout)[-2000:])
+    subprocess.run(["docker", "exec", "-d", *command[2:]], check=True)
+    print(f"started {name} ({mode}; {','.join(presets)}) on {' '.join(targets)}")
+    print(f"follow with: status {name}. The first use of a module installs it, which takes minutes.")
+
+
+def listing():
+    active = running()
+    names = sorted((e for e in os.scandir(SCANS) if e.is_dir(follow_symlinks=False)),
+                   key=lambda e: e.stat().st_mtime, reverse=True)
+    for entry in names:
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(entry.stat().st_mtime))
+        print(f"{entry.name:<40} {when}  {'RUNNING' if entry.name in active else 'done'}")
+    for name in active.keys() - {e.name for e in names}:
+        print(f"{name:<40} {'':16}  RUNNING (starting)")
+    print(f"({len(names)} scans)")
+
+
+def open_result(name, file):
+    if not NAME.fullmatch(file.replace(".", "_")):
+        die("a file name from: status")
+    path = os.path.join(existing(name), file)
+    if os.path.islink(path) or not os.path.isfile(path):
+        die(f"no such file in {name}: {file}")
+    return open(path, errors="replace")
+
+
+def status(name):
+    if name in running():
+        print("RUNNING")
+        if not os.path.isdir(folder(name)):
+            return
+    else:
+        print("not running (finished, stopped or failed: see the log)")
+    path = existing(name)
+    for entry in sorted(os.scandir(path), key=lambda e: e.name):
+        if entry.is_file(follow_symlinks=False):
+            print(f"{entry.stat().st_size:>10}  {entry.name}")
+    if os.path.isfile(os.path.join(path, "scan.log")):
+        print("--- end of scan.log")
+        with open_result(name, "scan.log") as handle:
+            print("".join(line[:300] for line in handle.readlines()[-25:]), end="")
+
+
+def results(name, file="subdomains.txt", start="1"):
+    start = max(int(start), 1)
+    with open_result(name, file) as handle:
+        lines = handle.readlines()
+    for line in lines[start - 1:start + 299]:
+        print(line[:1000].rstrip("\n"))
+    print(f"(lines {start}-{min(start + 299, len(lines))} of {len(lines)})")
+
+
+def stop(name):
+    pids = running().get(name)
+    if not pids:
+        die(f"not running: {name}")
+    os.kill(min(pids), signal.SIGINT)       # like Ctrl-C: results so far stay
+    for _ in range(30):
+        time.sleep(1)
+        if name not in running():
+            return print(f"stopped {name}")
+    for pid in running().get(name, []):
+        os.kill(pid, signal.SIGKILL)
+    print(f"stopped {name} (killed)")
+
+
+def delete(name):
+    if name in running():
+        die("it is running: stop it first")
+    shutil.rmtree(existing(name))
+    print(f"deleted {name}")
+
+
+def info(flag):
+    result = subprocess.run(bbot(flag, "--no-color"), capture_output=True, text=True, timeout=120)
+    print((result.stdout + result.stderr)[-30000:])
+
+
+COMMANDS = {"scan": scan, "list": listing, "status": status, "results": results, "stop": stop, "delete": delete,
+            "presets": lambda: info("-lp"), "flags": lambda: info("-lf"), "modules": lambda: info("-l"),
+            "help": lambda: print(HELP)}
+
+if __name__ == "__main__":
+    words = sys.argv[1].split()[1:] or ["help"]
+    if words[0] not in COMMANDS:
+        die("not allowed\n" + HELP)
+    try:
+        COMMANDS[words[0]](*words[1:])
+    except TypeError:
+        die("wrong arguments\n" + HELP)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        die(str(error))

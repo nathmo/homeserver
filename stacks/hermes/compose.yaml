@@ -48,6 +48,8 @@ services:
       OBSIDIAN_VAULT_PATH: /vault
       DAV_URL: https://dav.${DOMAIN}      # calendars + contacts, account "iris"
       DAV_PASSWORD: ${IRIS_DAV_PASSWORD}
+      SPIDERFOOT_URL: https://spiderfoot.${DOMAIN}   # OSINT scans (skills/osint)
+      SPIDERFOOT_PASSWORD: ${SPIDERFOOT_PASSWORD:-}
       # Webapp login (webapp.* in config.yaml: served by the gateway on :9120)
       HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${IRIS_DASHBOARD_PASSWORD}
