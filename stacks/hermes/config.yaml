@@ -28,6 +28,10 @@ stt:                           # voice messages are transcribed on the server
   provider: local
   language: ""                 # detect per message (English or French)
 tts:                           # spoken replies (/voice), generated on the server
-  provider: piper
-  piper:
-    voice: en_US-lessac-medium
+  provider: iris               # Piper, French or English voice to match the reply (tts/say.py)
+  providers:
+    iris:
+      type: command
+      command: /opt/hermes/.venv/bin/python3 /opt/data/tts/say.py {input_path} {output_path}
+      output_format: wav
+      voice_compatible: true   # sent as a Telegram voice bubble

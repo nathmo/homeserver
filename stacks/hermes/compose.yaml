@@ -27,7 +27,8 @@ services:
         [ -e /data/SOUL.md ] || cp /repo/SOUL.md /data/SOUL.md
         mkdir -p /data/skills/homelab
         cp -r /repo/skills/. /data/skills/homelab/
-        chown -R 1000:1000 /data/skills /data/config.yaml /data/SOUL.md
+        mkdir -p /data/tts && cp /repo/tts/say.py /data/tts/
+        chown -R 1000:1000 /data/skills /data/tts /data/config.yaml /data/SOUL.md
     volumes:
       - /srv/appdata/hermes:/data
       - /srv/homelab/stacks/hermes:/repo:ro
