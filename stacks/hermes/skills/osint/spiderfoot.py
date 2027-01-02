@@ -82,6 +82,12 @@ def search(args):
 
 
 def stop(args):
+    # a stop sent while the scan starts is overwritten by "RUNNING"
+    for _ in range(24):
+        info = call("/scanstatus", {"id": args.id})
+        if not info or info[5] not in ("CREATED", "INITIALIZING", "STARTING"):
+            break
+        time.sleep(5)
     check(call("/stopscan", {"id": args.id}))
     print("stop requested")
 
