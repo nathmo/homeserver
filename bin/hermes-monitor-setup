@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Usage (on nautilus): bin/hermes-monitor-setup
+# Gives the Hermes agent read-only monitoring over SSH (host/bin/hermes-monitor).
+# Re-run after changing that script: it runs from a root-owned copy, so a pull
+# alone changes nothing. Remove access: sudo userdel -r hermes-monitor
+set -euo pipefail
+cd "$(dirname "$0")/.."
+U=hermes-monitor D=/srv/appdata/hermes/monitor
+sudo install -o root -g root -m 755 host/bin/hermes-monitor /usr/local/sbin/hermes-monitor
+id "$U" >/dev/null 2>&1 || sudo useradd --system --create-home --home-dir "/var/lib/$U" --shell /bin/sh "$U"
+sudo usermod -p '*' "$U"        # no password login; key only
+printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/hermes-monitor\n' "$U" > /tmp/$U.sudoers
+sudo visudo -cqf /tmp/$U.sudoers
+sudo install -o root -g root -m 440 /tmp/$U.sudoers /etc/sudoers.d/$U; rm /tmp/$U.sudoers
+sudo install -d -o 1000 -g 1000 -m 700 "$D"
+[[ -f $D/key ]] || sudo -u "#1000" ssh-keygen -q -t ed25519 -N '' -C hermes-monitor -f "$D/key"
+printf 'nautilus %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" | sudo -u "#1000" tee "$D/known_hosts" >/dev/null
+# The key file is root-owned: the account cannot change what its key may do.
+# from=: only from containers on this host.
+sudo install -d -o root -g root -m 755 "/var/lib/$U/.ssh"
+printf 'restrict,from="172.16.0.0/12,192.168.0.0/16",command="sudo -n /usr/local/sbin/hermes-monitor \\"$SSH_ORIGINAL_COMMAND\\"" %s\n' \
+  "$(sudo cat "$D/key.pub")" | sudo tee "/var/lib/$U/.ssh/authorized_keys" >/dev/null
+sudo chmod 644 "/var/lib/$U/.ssh/authorized_keys"
+echo "done: docker exec -u hermes hermes sh /opt/data/skills/homelab/nautilus-monitor/nautilus status"

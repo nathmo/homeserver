@@ -1,3 +1,5 @@
 # Shell scripts run on nautilus (Linux): always LF, whatever the checkout OS.
 bin/* text eol=lf
+host/bin/* text eol=lf
+stacks/hermes/skills/nautilus-monitor/nautilus text eol=lf
 *.sh text eol=lf

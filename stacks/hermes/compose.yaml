@@ -11,8 +11,8 @@ networks:
     external: true
 services:
   hermes-init:
-    # Seeds the config on first start (never overwrites your edits); the skill
-    # is refreshed from the repo every time.
+    # Seeds the config on first start (never overwrites your edits); the skills
+    # are refreshed from the repo every time.
     image: nginx:1.30-alpine
     container_name: hermes-init
     restart: "no"
@@ -23,8 +23,8 @@ services:
         set -e
         [ -e /data/config.yaml ] || cp /repo/config.yaml /data/config.yaml
         [ -e /data/SOUL.md ] || cp /repo/SOUL.md /data/SOUL.md
-        mkdir -p /data/skills/homelab/matrix-messages
-        cp /repo/skill/* /data/skills/homelab/matrix-messages/
+        mkdir -p /data/skills/homelab
+        cp -r /repo/skills/. /data/skills/homelab/
         chown -R 1000:1000 /data/skills /data/config.yaml /data/SOUL.md
     volumes:
       - /srv/appdata/hermes:/data

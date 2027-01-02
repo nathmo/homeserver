@@ -10,6 +10,7 @@ bin/portainer-deploy hermes
 # Telegram: create a bot with @BotFather; @userinfobot tells you your numeric id
 bin/set-secret hermes TELEGRAM_BOT_TOKEN TELEGRAM_ALLOWED_USERS
 bin/hermes-matrix-login          # asks your Matrix password
+bin/hermes-monitor-setup         # read-only SSH view of nautilus
 ```
 Then open your bot in Telegram and send `/start`.
 
@@ -17,7 +18,8 @@ Then open your bot in Telegram and send `/start`.
 | | |
 | --- | --- |
 | Model | `qwen3.5:9b` on Ollama (all on the GPU); change with `/model` or in config.yaml |
-| Commands | in its own container only: no Docker socket, no login on the host |
+| Commands | in its own container: no Docker socket |
+| nautilus | read-only monitoring: `bin/hermes-monitor-setup`, list in `host/bin/hermes-monitor` |
 | Network | internet and LAN |
 | Obsidian | `/mnt/data/notes` read-write (hourly snapshots); its notes go in `LLM/` |
 | Matrix | read and search your account; cannot send (see matrix-reader.conf) |

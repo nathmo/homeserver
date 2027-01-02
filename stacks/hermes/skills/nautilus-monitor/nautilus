@@ -1,0 +1,6 @@
+#!/bin/sh
+# Read-only commands on the host nautilus. See SKILL.md.
+D=/opt/data/monitor
+exec ssh -i $D/key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+  -o UserKnownHostsFile=$D/known_hosts -o StrictHostKeyChecking=yes -o LogLevel=ERROR \
+  hermes-monitor@nautilus -- "${*:-help}"

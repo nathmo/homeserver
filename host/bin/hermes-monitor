@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Read-only view of nautilus for the Hermes agent. Installed root-owned in
+# /usr/local/sbin by bin/hermes-monitor-setup and run as root through sudo, by the
+# forced command of the "hermes-monitor" SSH key. The single argument is what the
+# client asked for. It is split into words and never evaluated: each command below
+# is fixed, and names are checked before use. Keep every command read-only.
+set -euf -o pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C SYSTEMD_PAGER=cat PAGER=cat SYSTEMD_COLORS=0
+
+die() { echo "hermes-monitor: $*" >&2; exit 2; }
+usage() { cat <<'HELP'
+Read-only commands:
+  status                  overview: load, memory, disks, pool, failed units, containers
+  containers              all containers and their state
+  logs <container> [n]    last n log lines (default 100, max 500), secrets masked
+  inspect <container>     state, restarts, health, image, mounts, networks
+  stats                   CPU and memory per container
+  stacks                  compose stacks
+  disk                    filesystem and dataset usage
+  zfs                     pool status and datasets
+  snapshots [n]           latest n ZFS snapshots
+  smart <sda|nvme0n1>     disk health
+  services                failed units and timers
+  service <unit>          status of one unit
+  journal <unit> [n]      last n journal lines of a unit, secrets masked
+  kernel [n]              kernel warnings and errors
+  gpu                     GPU memory and processes
+  models                  models loaded in Ollama
+HELP
+}
+
+[[ ${1:-} != *$'\n'* ]] || die "one line only"
+read -ra a <<< "${1:-help}"
+(( ${#a[@]} <= 3 )) || die "too many words"
+cmd=${a[0]:-help} arg=${a[1]:-}
+
+name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9_.@-]*$ ]] || die "bad or missing name"; }
+lines() { local n=${1:-$2}; [[ $n =~ ^[0-9]{1,3}$ ]] && (( 10#$n >= 1 && 10#$n <= 500 )) || die "lines: 1-500"; echo "$((10#$n))"; }
+container() { name "$1"; docker inspect --type container -f . "$1" >/dev/null 2>&1 || die "no such container: $1"; }
+# best effort: logs can still contain private data
+mask() { sed -E \
+  -e 's/((password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|cookie)["'\'']?[[:space:]]*[=:][[:space:]]*["'\'']?(Bearer |Basic |Token )?)[^[:space:]"'\'',&;]+/\1***/Ig' \
+  -e 's/(Bearer )[A-Za-z0-9._~+\/=-]{8,}/\1***/g' \
+  -e 's/[0-9]{8,}:[A-Za-z0-9_-]{30,}/***/g' \
+  -e 's#(://)[^/@[:space:]]+:[^/@[:space:]]+@#\1***@#g'; }
+ps_all() { docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'; }
+failed() { systemctl --failed --no-pager --no-legend; }
+
+case $cmd in
+  help)       usage ;;
+  status)     uptime; free -h; df -h -x tmpfs -x overlay -x devtmpfs; echo "--- zfs"; zpool status -x
+              echo "--- failed units"; failed; echo "--- containers"; ps_all ;;
+  containers) ps_all ;;
+  logs)       container "$arg"; n=$(lines "${a[2]:-}" 100); docker logs --tail "$n" "$arg" 2>&1 | mask ;;
+  inspect)    container "$arg"   # never the environment or command line: they hold secrets
+              docker inspect -f 'image: {{.Config.Image}}
+state: {{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}
+started: {{.State.StartedAt}}
+health: {{if .State.Health}}{{.State.Health.Status}}{{range .State.Health.Log}}
+  {{.End}} exit={{.ExitCode}}{{end}}{{else}}none{{end}}
+mounts:{{range .Mounts}}
+  {{.Source}} -> {{.Destination}} rw={{.RW}}{{end}}
+networks:{{range $k, $v := .NetworkSettings.Networks}} {{$k}}{{end}}' "$arg" ;;
+  stats)      docker stats --no-stream ;;
+  stacks)     docker compose ls -a ;;
+  disk)       df -h -x tmpfs -x overlay -x devtmpfs; echo; zfs list -o name,used,avail,refer,mountpoint ;;
+  zfs)        zpool status; zpool list; echo; zfs list -o name,used,avail,mounted ;;
+  snapshots)  n=$(lines "$arg" 30); zfs list -t snapshot -o name,used,creation -s creation | tail -n "$n" ;;
+  smart)      [[ $arg =~ ^(sd[a-z]|nvme[0-9]n1)$ && -b /dev/$arg ]] || die "disk: sda, nvme0n1, ..."
+              smartctl -i -H -A "/dev/$arg" || true ;;   # non-zero exit = it has something to report
+  services)   echo "--- failed"; failed; echo "--- timers"; systemctl list-timers --all --no-pager ;;
+  service)    name "$arg"; systemctl status --no-pager -n 0 -- "$arg" || true ;;
+  journal)    name "$arg"; n=$(lines "${a[2]:-}" 100); journalctl --no-pager -n "$n" -u "$arg" | mask ;;
+  kernel)     n=$(lines "$arg" 100); journalctl --no-pager -k -p warning -n "$n" | mask ;;
+  gpu)        nvidia-smi ;;
+  models)     curl -fsS -m 10 http://127.0.0.1:11434/api/ps; echo ;;
+  *)          usage >&2; die "not allowed: $cmd" ;;
+esac
