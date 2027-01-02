@@ -6,6 +6,10 @@ BASE = os.environ.get("SPIDERFOOT_URL", "https://spiderfoot.home.aperture.blue")
 LOGIN = base64.b64encode(f"admin:{os.environ.get('SPIDERFOOT_PASSWORD', '')}".encode()).decode()
 
 
+# the group names in SpiderFoot's modules are capitalised, "all" is not
+USECASES = {"passive": "Passive", "footprint": "Footprint", "investigate": "Investigate", "all": "all"}
+
+
 def call(path, params=None, post=False):
     query = urllib.parse.urlencode(params or {})
     url = BASE + path + ("" if post or not query else "?" + query)
@@ -34,7 +38,7 @@ def start(args):
     if args.quoted:
         target = f'"{target}"'
     answer = call("/startscan", {"scanname": args.name, "scantarget": target, "modulelist": args.modules,
-                                 "typelist": "", "usecase": "" if args.modules else args.usecase}, post=True)
+                                 "typelist": "", "usecase": "" if args.modules else USECASES[args.usecase]}, post=True)
     if not answer or answer[0] != "SUCCESS":
         sys.exit(f"spiderfoot: {answer[1] if answer else 'no answer'}")
     print("started, scan id", answer[1])
@@ -96,7 +100,7 @@ def main():
 
     command(scans, "list")
     sub = command(start, "scan", "name", "target")
-    sub.add_argument("--usecase", default="passive", choices=["passive", "footprint", "investigate", "all"])
+    sub.add_argument("--usecase", default="passive", choices=list(USECASES))
     sub.add_argument("--modules", default="", help="comma separated sfp_ names, instead of a use case")
     sub.add_argument("--quoted", action="store_true", help="target is a person's name or a username")
     command(status, "status", "id")
