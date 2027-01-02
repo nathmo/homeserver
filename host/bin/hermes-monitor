@@ -26,11 +26,22 @@ Read-only commands:
   kernel [n]              kernel warnings and errors
   gpu                     GPU memory and processes
   models                  models loaded in Ollama
+  downloads               live queues of Radarr, Sonarr, Transmission, SABnzbd
+  ls <dir>                list a folder
+  read <file> [from] [n]  lines of a file; from=-100 = the last 100
+  find <dir> <regex>      file names
+  search <dir> <regex>    inside files
+  sql list                databases
+  sql <db> <SELECT ...>   read-only query (credential tables refused)
+Quote paths with spaces.
 HELP
 }
 
 [[ ${1:-} != *$'\n'* ]] || die "one line only"
 read -ra a <<< "${1:-help}"
+case ${a[0]:-} in
+  ls|read|find|search|sql|downloads) exec /usr/local/sbin/hermes-read "$1" ;;
+esac
 (( ${#a[@]} <= 3 )) || die "too many words"
 cmd=${a[0]:-help} arg=${a[1]:-}
 

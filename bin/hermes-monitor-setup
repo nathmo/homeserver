@@ -7,6 +7,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 U=hermes-monitor D=/srv/appdata/hermes/monitor
 sudo install -o root -g root -m 755 host/bin/hermes-monitor /usr/local/sbin/hermes-monitor
+sudo install -o root -g root -m 755 host/bin/hermes-read /usr/local/sbin/hermes-read
+# read-only database logins (superuser name comes from each container)
+for c in paperless-db:paperless immich_postgres:immich artex-db:artex; do
+  docker exec -i "${c%:*}" sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d '"${c#*:}" < host/hermes-ro.sql
+done
 id "$U" >/dev/null 2>&1 || sudo useradd --system --create-home --home-dir "/var/lib/$U" --shell /bin/sh "$U"
 sudo usermod -p '*' "$U"        # no password login; key only
 printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/hermes-monitor\n' "$U" > /tmp/$U.sudoers

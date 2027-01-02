@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Read-only files, databases and download queues for the Hermes agent.
+
+Run as root by hermes-monitor (forced SSH command). Nothing here writes, and
+credentials are kept out on a best-effort basis: secret-looking paths, tables and
+columns are refused, and output is masked."""
+import json, os, re, shlex, sqlite3, stat, subprocess, sys, time, urllib.request, urllib.error
+import xml.etree.ElementTree as ET
+
+ROOTS = ("/srv/homelab", "/srv/appdata", "/srv/models", "/var/log", "/etc", "/mnt/data", "/mnt/scratch")
+DENY = re.compile("|".join((
+    r"\.env($|[./~-])", r"\.(key|pem|p12|pfx|kdbx|gpg|asc|passphrase)($|\.)",
+    r"secret|passw|passphrase|token|credential|api[._-]?key|private|htpasswd|keytab",
+    r"/(\.ssh|\.gnupg|\.aws|\.docker|\.git|\.storage|\.zfs)(/|$)", r"/(id_(rsa|ed25519|ecdsa)|authorized_keys)",
+    r"^/etc/(g?shadow|ssl/private|wireguard|zfs|netplan|networkmanager|sudoers)",
+    r"^/srv/appdata/(hermes|personal/vaultwarden|personal/ntfy|matrix|infra|portainer|mail|calendar|sandbox)(/|$)",
+    r"^/srv/appdata/.*/wg[^/]*(/|$)", r"^/mnt/data/appdata(/|$)",        # nightly copy of all app data
+    r"/(config\.xml|[^/]*\.ini|settings\.json|acme\.json|mbsyncrc|users|auth\.conf|homeserver\.yaml)($|\.)",
+    r"\.(db|sqlite|sqlite3)($|[-.])",                                     # databases go through "sql"
+)))
+SECRET_TABLE = re.compile(r"token|session|user|auth|secret|key|account|passw|credential|config|setting|"
+                          r"downloadclient|indexer|notification|importlist|application|connection", re.I)
+SECRET_COLUMN = re.compile(r"passw|token|secret|api_?key|private_?key|cookie|^settings$|^hash$|salt", re.I)
+SQLITE = {
+    "radarr": "jellyfin/radarr/radarr.db", "radarr-log": "jellyfin/radarr/logs.db",
+    "prowlarr": "jellyfin/prowlarr/prowlarr.db", "bazarr": "jellyfin/bazarr/db/bazarr.db",
+    "jellyfin": "jellyfin/config/data/jellyfin.db", "sabnzbd": "jellyfin/sabnzbd/admin/history1.db",
+    "slskd": "jellyfin/slskd/data/transfers.db", "navidrome": "music/navidrome/navidrome.db",
+    "aurral": "music/aurral/config/aurral.db", "homeassistant": "home/homeassistant/home-assistant_v2.db",
+    "pihole": "infra/pihole/pihole-FTL.db", "gravity": "infra/pihole/gravity.db",
+    "openwebui": "ai/open-webui/webui.db", "scrutiny": "platform/scrutiny/config/scrutiny.db",
+}
+SONARR_DB = "jellyfin/sonarr/sonarr.db"
+POSTGRES = {"paperless": "paperless-db", "immich": "immich_postgres", "artex": "artex-db"}
+LIMIT = 200
+
+
+def die(message):
+    sys.exit("hermes-read: " + message)
+
+
+def mask(text):
+    text = re.sub(r"""(?i)((password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|cookie)["']?\s*[=:]\s*["']?(Bearer |Basic |Token )?)[^\s"',&;]+""", r"\1***", text)
+    text = re.sub(r"(Bearer )[A-Za-z0-9._~+/=-]{8,}", r"\1***", text)
+    text = re.sub(r"[0-9]{8,}:[A-Za-z0-9_-]{30,}", "***", text)
+    return re.sub(r"(://)[^/@\s:]+:[^/@\s]+@", r"\1***@", text)
+
+
+def allowed(path):
+    inside = any(path == r or path.startswith(r + "/") for r in ROOTS)
+    return inside and not DENY.search(path.lower())
+
+
+def check(path):
+    real = os.path.realpath(path)
+    if not allowed(real):
+        die(f"not readable: {real} (outside {', '.join(ROOTS)}, or may hold credentials; databases: use sql)")
+    return real
+
+
+def open_file(path):
+    """A regular file, or nothing: no devices, pipes or last-step symlinks."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError("not a regular file")
+    return os.fdopen(fd, "r", errors="replace")
+
+
+def walk(top):
+    deadline = time.monotonic() + 60
+    if os.path.isfile(top):
+        yield top
+        return
+    for folder, dirs, files in os.walk(top):
+        dirs[:] = sorted(d for d in dirs if allowed(os.path.join(folder, d)))
+        for name in sorted(files):
+            full = os.path.join(folder, name)
+            if allowed(os.path.realpath(full)):
+                yield full
+        if time.monotonic() > deadline:
+            print("... stopped after 60 s: search a smaller folder")
+            return
+
+
+def ls(path="/srv"):
+    path = check(path)
+    entries = sorted(os.scandir(path), key=lambda e: e.name) if os.path.isdir(path) else []
+    for entry in entries[:500]:
+        info = entry.stat(follow_symlinks=False)
+        kind = "d" if entry.is_dir(follow_symlinks=False) else "l" if entry.is_symlink() else "-"
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(info.st_mtime))
+        print(f"{kind} {info.st_size:>13} {when}  {entry.name}")
+    if len(entries) > 500:
+        print(f"... {len(entries) - 500} more")
+
+
+def read(path, start="1", count="200"):
+    start, count = int(start), min(int(count), 500)
+    with open_file(check(path)) as handle:
+        if start < 0:                       # negative start: from the end
+            lines = handle.readlines()[start:][:count]
+        else:
+            lines = [line for number, line in zip(range(1, start + count), handle) if number >= start]
+    print(mask("".join(line[:2000].rstrip("\n") + "\n" for line in lines)), end="")
+
+
+def find(path, pattern):
+    regex, found = re.compile(pattern, re.I), 0
+    for full in walk(check(path)):
+        if regex.search(os.path.basename(full)):
+            print(full)
+            found += 1
+            if found >= LIMIT:
+                break
+
+
+def search(path, pattern):
+    regex, found = re.compile(pattern, re.I), 0
+    for full in walk(check(path)):
+        try:
+            if os.path.getsize(full) > 20_000_000:
+                continue
+            with open_file(os.path.realpath(full)) as handle:
+                for number, line in enumerate(handle, 1):
+                    if "\0" in line:
+                        break
+                    if regex.search(line):
+                        print(mask(f"{full}:{number}: {line.strip()[:300]}"))
+                        found += 1
+                        if found >= LIMIT:
+                            return
+        except OSError:
+            continue
+
+
+def sqlite_query(path, query):
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+
+    def authorize(action, table, column, *_):
+        if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_RECURSIVE):
+            return sqlite3.SQLITE_OK
+        if action == sqlite3.SQLITE_FUNCTION:
+            return sqlite3.SQLITE_DENY if column == "load_extension" else sqlite3.SQLITE_OK
+        if action == sqlite3.SQLITE_READ:
+            if table.startswith("sqlite_"):
+                return sqlite3.SQLITE_OK
+            if SECRET_TABLE.search(table):
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_IGNORE if SECRET_COLUMN.search(column or "") else sqlite3.SQLITE_OK
+        return sqlite3.SQLITE_DENY          # writes, ATTACH, PRAGMA, everything else
+
+    db.set_authorizer(authorize)
+    deadline = time.monotonic() + 30
+    db.set_progress_handler(lambda: time.monotonic() > deadline, 10000)
+    cursor = db.execute(query)              # one statement only
+    print(" | ".join(c[0] for c in cursor.description or []))
+    for row in cursor.fetchmany(LIMIT):
+        print(mask(" | ".join(str(v)[:300] for v in row)))
+
+
+def sql(database, *words):
+    files = dict(SQLITE, sonarr=SONARR_DB)
+    if database == "list":
+        print("sqlite:", " ".join(sorted(files)), "\npostgres:", " ".join(POSTGRES))
+        print('tables: sqlite: select name from sqlite_master where type="table"\n'
+              "        postgres: select table_name from information_schema.tables where table_schema='public'")
+        return
+    query = " ".join(words).strip()
+    if database in files:
+        return sqlite_query(f"/srv/appdata/{files[database]}", query)
+    if database not in POSTGRES:
+        die("unknown database; see: sql list")
+    if ";" in query or "\\" in query or not re.match(r"(?i)(select|with)\b", query):
+        die("one SELECT, without ; or backslashes")
+    name = "paperless" if database == "paperless" else database
+    result = subprocess.run(
+        ["docker", "exec", POSTGRES[database], "psql", "-X", "-U", "hermes_ro", "-d", name,
+         "-c", "SET default_transaction_read_only = on", "-c", "SET statement_timeout = '30s'",
+         "-c", f"SELECT * FROM (\n{query}\n) AS q LIMIT {LIMIT}"],
+        capture_output=True, text=True, timeout=60)
+    print(mask(result.stdout.replace("SET\n", "") + result.stderr), end="")
+
+
+def address(container):
+    """IP of a container (or of the one whose network it borrows)."""
+    info = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]
+    mode = info["HostConfig"]["NetworkMode"]
+    if mode.startswith("container:"):
+        return address(mode.split(":", 1)[1])
+    return next(n["IPAddress"] for n in info["NetworkSettings"]["Networks"].values() if n["IPAddress"])
+
+
+def get(url, headers={}, data=None):
+    return json.load(urllib.request.urlopen(urllib.request.Request(url, data, headers), timeout=20))
+
+
+def downloads():
+    base = "/srv/appdata/jellyfin"
+    for app, port in (("radarr", 7878), ("sonarr", 8989)):
+        print(f"--- {app} queue")
+        try:
+            key = ET.parse(f"{base}/{app}/config.xml").findtext("ApiKey")
+            queue = get(f"http://{address(app)}:{port}/api/v3/queue?pageSize=100", {"X-Api-Key": key})["records"]
+            for item in queue:
+                errors = "; ".join(m for s in item.get("statusMessages", []) for m in s.get("messages", []))
+                print(mask(f"{item.get('title')} | {item.get('status')}/{item.get('trackedDownloadState')} | "
+                           f"{item.get('sizeleft', 0) / 1e9:.2f} of {item.get('size', 0) / 1e9:.2f} GB left | "
+                           f"eta {item.get('timeleft', '-')} | {item.get('errorMessage') or ''} {errors}"))
+            print(f"({len(queue)} items)")
+        except Exception as error:
+            print("unavailable:", type(error).__name__)
+    print("--- transmission")
+    try:
+        url = f"http://{address('transmission')}:9091/transmission/rpc"
+        body = json.dumps({"method": "torrent-get", "arguments": {"fields":
+                          ["name", "percentDone", "rateDownload", "eta", "status", "errorString"]}}).encode()
+        try:
+            reply = get(url, data=body)
+        except urllib.error.HTTPError as error:
+            if error.code != 409:
+                raise
+            reply = get(url, {"X-Transmission-Session-Id": error.headers["X-Transmission-Session-Id"]}, body)
+        state = ("stopped", "check queued", "checking", "queued", "downloading", "seed queued", "seeding")
+        torrents = reply["arguments"]["torrents"]
+        for t in sorted(torrents, key=lambda t: t["percentDone"])[:60]:
+            print(f"{t['percentDone']:>4.0%} {state[t['status']]:<12} {t['rateDownload'] / 1e6:6.1f} MB/s  "
+                  f"{t['name']}  {t['errorString']}")
+        print(f"({len(torrents)} torrents)")
+    except Exception as error:
+        print("unavailable:", type(error).__name__)
+    print("--- sabnzbd")
+    try:
+        with open(f"{base}/sabnzbd/sabnzbd.ini") as handle:
+            key = re.search(r"^api_key = (\S+)", handle.read(), re.M).group(1)
+        queue = get(f"http://{address('sabnzbd')}:8080/api?mode=queue&output=json&apikey={key}")["queue"]
+        print(f"{queue['status']}, {queue.get('speed', '0')}B/s, {len(queue['slots'])} items")
+        for slot in queue["slots"][:60]:
+            print(f"{slot['percentage']:>3}% {slot['status']:<12} {slot['timeleft']}  {slot['filename']}")
+    except Exception as error:
+        print("unavailable:", type(error).__name__)
+
+
+COMMANDS = {"ls": ls, "read": read, "find": find, "search": search, "sql": sql, "downloads": downloads}
+
+if __name__ == "__main__":
+    line = sys.argv[1]
+    command = line.split(None, 1)[0]
+    try:
+        if command == "sql":                # the query keeps its own quoting
+            words = line.split(None, 2)[1:]
+        else:
+            words = shlex.split(line)[1:]
+        COMMANDS[command](*words)
+    except (TypeError, IndexError):
+        die("wrong arguments; see help")
+    except (OSError, ValueError, re.error, sqlite3.Error, subprocess.SubprocessError) as error:
+        die(str(error))

@@ -19,7 +19,7 @@ Then open your bot in Telegram and send `/start`.
 | --- | --- |
 | Model | `qwen3.5:9b` on Ollama (all on the GPU); change with `/model` or in config.yaml |
 | Commands | in its own container: no Docker socket |
-| nautilus | read-only monitoring: `bin/hermes-monitor-setup`, list in `host/bin/hermes-monitor` |
+| nautilus | read-only: monitoring, logs, files, databases, download queues (`host/bin/hermes-monitor`, `hermes-read`); credentials refused, best effort |
 | Network | internet and LAN |
 | Obsidian | `/mnt/data/notes` read-write (hourly snapshots); its notes go in `LLM/` |
 | Matrix | read and search your account; cannot send (see matrix-reader.conf) |

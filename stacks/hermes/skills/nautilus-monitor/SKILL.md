@@ -1,6 +1,6 @@
 ---
 name: nautilus-monitor
-description: Check and debug the home server nautilus (containers, logs, disks, ZFS, services, GPU) over a read-only SSH channel. Cannot change anything.
+description: Check and debug the home server nautilus (containers, logs, disks, ZFS, services, GPU, downloads, files, databases) over a read-only SSH channel. Cannot change anything.
 version: 1.0.0
 ---
 
@@ -14,6 +14,15 @@ Run with the terminal tool:
     sh $N logs jellyfin 200
     sh $N inspect jellyfin
     sh $N journal docker 100
+    sh $N downloads                      # status of films, series, torrents, usenet
+    sh $N find /mnt/data/media 'dune.*mkv'
+    sh $N search /var/log 'out of memory'
+    sh $N read /srv/homelab/stacks/jellyfin/compose.yaml
+    sh $N sql list
+    sh $N sql radarr 'select name from sqlite_master where type="table"'
+
+Quote the whole argument of a command that has spaces or quotes. Files and
+tables that may hold credentials are refused: do not try to get around it.
 
 Only the commands in `help` work: no shell, pipes or redirections on the server.
 Filter output locally (`sh $N logs traefik 500 | grep -i error`).
