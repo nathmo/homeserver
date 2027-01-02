@@ -4,7 +4,7 @@ model:
   provider: custom
   base_url: http://ollama:11434/v1
   api_key: ollama              # Ollama has no login; any value
-  default: qwen4:35b-a3b-q4_K_M
+  default: qwen3.5:9b           # largest that stays fully on the 12 GB GPU at 131k context
   context_length: 131072       # same as OLLAMA_CONTEXT_LENGTH, so no model reload
   ollama_num_ctx: 131072
 terminal:

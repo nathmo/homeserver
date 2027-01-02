@@ -16,7 +16,7 @@ Then open your bot in Telegram and send `/start`.
 ## What it can do
 | | |
 | --- | --- |
-| Model | `qwen4:35b-a3b-q4_K_M` on Ollama; change with `/model` or in config.yaml |
+| Model | `qwen3.5:9b` on Ollama (all on the GPU); change with `/model` or in config.yaml |
 | Commands | in its own container only: no Docker socket, no login on the host |
 | Network | internet and LAN |
 | Obsidian | `/mnt/data/notes` read-write (hourly snapshots); its notes go in `LLM/` |
