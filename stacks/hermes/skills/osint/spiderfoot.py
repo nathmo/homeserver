@@ -86,6 +86,11 @@ def delete(args):
     print("deleted")
 
 
+def api(args):
+    answer = call(args.path, dict(p.split("=", 1) for p in args.params), post=args.post)
+    print(json.dumps(answer, indent=1)[:30000])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -110,6 +115,9 @@ def main():
     command(search, "search", "text", paged=True)
     command(stop, "stop", "id")
     command(delete, "delete", "id")
+    sub = command(api, "api", "path")
+    sub.add_argument("params", nargs="*", help="key=value")
+    sub.add_argument("--post", action="store_true")
     args = parser.parse_args()
     try:
         args.run(args)

@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""BBOT scans for the Hermes agent: start, follow, stop, delete, read results.
+"""BBOT for the Hermes agent: any option, and a shell in the bbot container.
 
-Run as root by hermes-monitor (forced SSH command). bbot's options can load
-code, read files and override any setting, so the client never passes options:
-only checked names and targets go into a fixed command line."""
-import os, re, shutil, signal, subprocess, sys, time
+Run as root by hermes-monitor (forced SSH command). The agent has full use of
+the bbot container and nothing else: every command below is a "docker exec bbot",
+or reads and removes files under the scans folder without following links."""
+import os, re, shlex, shutil, signal, subprocess, sys, time
 
 SCANS = "/srv/appdata/osint/scans"
-MAX_RUNNING = 2
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,60}")
-WORD = re.compile(r"[a-z0-9][a-z0-9_-]*")                # preset, module: never a path
-TARGET = re.compile(r"(USER:|ORG:)?[A-Za-z0-9][A-Za-z0-9_.@:/+-]{1,250}")
-MODES = {"passive": ["-rf", "passive"], "safe": ["-rf", "safe"], "active": []}
 HELP = """BBOT commands:
-  presets | flags | modules          what can be scanned with
-  scan <name> <passive|safe|active> <preset[,preset]> <target> [target ...]
+  scan <name> <bbot options>         in the background, e.g. scan x -t a.com -p subdomain-enum -rf passive
+  cli <bbot options>                 any bbot command, in the foreground: -lp, -lf, -l, -mh <module>
+  exec <shell command>               as root in the bbot container
   list                               scans, and which are running
   status <name>                      running or not, result files, end of the log
   results <name> [file] [from]       a result file (default subdomains.txt), 300 lines
@@ -55,31 +52,18 @@ def existing(name):
     return path
 
 
-def scan(name, mode, presets, *targets):
+def scan(name, *options):
     if os.path.exists(folder(name)) or name in running():
         die(f"a scan named {name} exists: pick another name")
-    if mode not in MODES:
-        die("mode: passive, safe or active")
-    presets = presets.split(",")
-    if not all(WORD.fullmatch(p) for p in presets):
-        die("preset names only; see: presets")
-    if not targets or len(targets) > 20:
-        die("1 to 20 targets")
-    for target in targets:
-        if not TARGET.fullmatch(target) or ".." in target:
-            die(f"bad target: {target}")
-        # bbot reads a target that is a file: refuse those
-        if subprocess.run(["docker", "exec", "bbot", "test", "-e", target]).returncode == 0:
-            die(f"bad target (a file in the container): {target}")
-    if len(running()) >= MAX_RUNNING:
-        die(f"{MAX_RUNNING} scans already running; wait or stop one")
-    command = bbot("-y", "-n", name, "-t", *targets, "-p", *presets, *MODES[mode])
-    # A dry run first, so that a wrong preset is reported instead of dying unseen.
-    check = subprocess.run(command + ["--dry-run"], capture_output=True, text=True, timeout=120)
+    if not options:
+        die("give bbot options, at least -t <target>")
+    command = bbot("-y", "-n", name, *options)
+    # A dry run first, so that a wrong option is reported instead of dying unseen.
+    check = subprocess.run(command + ["--dry-run"], capture_output=True, text=True, timeout=300)
     if check.returncode or "[ERRR]" in check.stderr + check.stdout:
         die("bbot refused:\n" + (check.stderr + check.stdout)[-2000:])
     subprocess.run(["docker", "exec", "-d", *command[2:]], check=True)
-    print(f"started {name} ({mode}; {','.join(presets)}) on {' '.join(targets)}")
+    print(f"started {name}: {shlex.join(options)}")
     print(f"follow with: status {name}. The first use of a module installs it, which takes minutes.")
 
 
@@ -151,21 +135,34 @@ def delete(name):
     print(f"deleted {name}")
 
 
-def info(flag):
-    result = subprocess.run(bbot(flag, "--no-color"), capture_output=True, text=True, timeout=120)
-    print((result.stdout + result.stderr)[-30000:])
+def foreground(command):
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=600)
+    print((result.stdout + result.stderr)[-30000:], end="")
+    if result.returncode:
+        print(f"(exit {result.returncode})")
 
 
-COMMANDS = {"scan": scan, "list": listing, "status": status, "results": results, "stop": stop, "delete": delete,
-            "presets": lambda: info("-lp"), "flags": lambda: info("-lf"), "modules": lambda: info("-l"),
-            "help": lambda: print(HELP)}
+def cli(*options):
+    foreground(bbot("--no-color", *options))
+
+
+def shell(command):
+    foreground(["docker", "exec", "bbot", "sh", "-c", command])
+
+
+COMMANDS = {"scan": scan, "cli": cli, "exec": shell, "list": listing, "status": status, "results": results,
+            "stop": stop, "delete": delete, "help": lambda: print(HELP)}
 
 if __name__ == "__main__":
-    words = sys.argv[1].split()[1:] or ["help"]
-    if words[0] not in COMMANDS:
-        die("not allowed\n" + HELP)
+    line = sys.argv[1].split(None, 2)          # "bbot <command> <rest>"
+    command = line[1] if len(line) > 1 else "help"
+    rest = line[2] if len(line) > 2 else ""
+    if command not in COMMANDS:
+        die("unknown command\n" + HELP)
     try:
-        COMMANDS[words[0]](*words[1:])
+        # the shell command keeps its own quoting
+        words = ([rest] if rest else []) if command == "exec" else shlex.split(rest)
+        COMMANDS[command](*words)
     except TypeError:
         die("wrong arguments\n" + HELP)
     except (OSError, ValueError, subprocess.SubprocessError) as error:

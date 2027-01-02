@@ -4,7 +4,7 @@
 # forced command of the "hermes-monitor" SSH key. The single argument is what the
 # client asked for. It is split into words and never evaluated: each command below
 # is fixed, and names are checked before use. Keep every command read-only; the one
-# exception is "bbot" (hermes-osint), which only acts on BBOT scans.
+# exception is "bbot" (hermes-osint), which has full use of the bbot container only.
 set -euf -o pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C SYSTEMD_PAGER=cat PAGER=cat SYSTEMD_COLORS=0
 
@@ -35,7 +35,7 @@ Read-only commands:
   unifi status|devices|clients   the network, from the UniFi gateway
   sql list                databases
   sql <db> <SELECT ...>   read-only query (credential tables refused)
-  bbot ...                BBOT scans (not read-only); see: bbot help
+  bbot ...                BBOT, full use of its container; see: bbot help
 Quote paths with spaces.
 HELP
 }

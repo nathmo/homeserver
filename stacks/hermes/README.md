@@ -24,7 +24,7 @@ Then open your bot in Telegram and send `/start`.
 | Commands | in its own container: no Docker socket |
 | nautilus | read-only: monitoring, logs, files, databases, download queues (`host/bin/hermes-monitor`, `hermes-read`); credentials refused, best effort |
 | Network | internet and LAN |
-| OSINT | start, stop, delete and read BBOT and SpiderFoot scans (skills/osint) |
+| OSINT | full use of BBOT and SpiderFoot (skills/osint) |
 | Obsidian | `/mnt/data/notes` read-write (hourly snapshots); its notes go in `LLM/` |
 | Matrix | read and search your account; cannot send (see matrix-reader.conf) |
 
@@ -42,11 +42,11 @@ edit items of `nathann` but not delete whole collections
 (stacks/calendar/config/rights; restart radicale after changing it).
 
 ## OSINT
-BBOT goes through the SSH channel: `host/bin/hermes-osint` builds the command
-line itself, so Iris chooses targets, presets and passive/safe/active but cannot
-pass bbot options. SpiderFoot is used through its web API with the admin login,
-which also reaches its settings and the API keys stored there. Passive scans
-start on request; she is told to ask before any scan that touches the target
+BBOT goes through the SSH channel (`host/bin/hermes-osint`): any bbot option,
+and a root shell in the `bbot` container, but nothing on nautilus outside it.
+SpiderFoot is used through its web API with the admin login, settings and API
+keys included. Passive scans start on
+request; she is told to ask before any scan that touches the target
 (an instruction, not a wall). Give her the SpiderFoot password once:
 ```sh
 grep '^SPIDERFOOT_PASSWORD=' stacks/osint/.env >> stacks/hermes/.env  # no SPIDERFOOT_PASSWORD line there yet
