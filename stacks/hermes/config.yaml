@@ -18,6 +18,11 @@ security:
 browser:
   allow_private_urls: true
 unauthorized_dm_behavior: ignore
+webapp:                        # https://iris.<domain>, through hermes-web
+  enabled: true
+  host: 0.0.0.0                # needs a login: HERMES_DASHBOARD_BASIC_AUTH_* in compose
+  port: 9120
+  public_url: https://iris.home.aperture.blue
 stt:                           # voice messages are transcribed on the server
   enabled: true
   provider: local

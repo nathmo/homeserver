@@ -3,7 +3,7 @@
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) on the local Ollama
 model. The assistant is called Iris. You talk to her in a Telegram chat with your own bot.
 
-Dashboard: https://iris.home.aperture.blue (user `admin`, password: `bin/creds iris`).
+Webapp: https://iris.home.aperture.blue (user `admin`, password: `bin/creds iris`).
 LAN and VPN only.
 
 ## First setup (on nautilus, in /srv/homelab)

@@ -6,7 +6,7 @@ networks:
   internal: {}                   # internet + LAN
   llm: { external: true }        # Ollama
   reader: {}                     # hermes -> matrix-reader
-  web: {}                        # hermes-web -> hermes dashboard
+  web: {}                        # hermes-web -> hermes webapp
   proxy: { external: true }      # Traefik -> hermes-web; hermes is NOT on it
   matrix:                        # matrix-reader -> synapse; hermes is NOT on it
     name: matrix_internal
@@ -47,7 +47,7 @@ services:
       OBSIDIAN_VAULT_PATH: /vault
       DAV_URL: https://dav.${DOMAIN}      # calendars + contacts, account "iris"
       DAV_PASSWORD: ${IRIS_DAV_PASSWORD}
-      HERMES_DASHBOARD: "1"      # web dashboard on :9119, behind its own login
+      # Webapp login (webapp.* in config.yaml: served by the gateway on :9120)
       HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${IRIS_DASHBOARD_PASSWORD}
       HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${IRIS_DASHBOARD_SECRET}
