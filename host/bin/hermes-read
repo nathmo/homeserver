@@ -227,10 +227,16 @@ def downloads():
             reply = get(url, {**login, "X-Transmission-Session-Id": error.headers["X-Transmission-Session-Id"]}, body)
         state = ("stopped", "check queued", "checking", "queued", "downloading", "seed queued", "seeding")
         torrents = reply["arguments"]["torrents"]
-        for t in sorted(torrents, key=lambda t: t["percentDone"])[:60]:
+        totals = {}
+        for t in torrents:
+            key = "complete" if t["percentDone"] >= 1 else "incomplete, " + state[t["status"]]
+            totals[key] = totals.get(key, 0) + 1
+        print(f"TOTALS of all {len(torrents)}: " + "; ".join(f"{v} {k}" for k, v in sorted(totals.items())))
+        unfinished = [t for t in torrents if t["percentDone"] < 1]
+        print(f"least complete first, {min(60, len(unfinished))} of {len(unfinished)} unfinished shown:")
+        for t in sorted(unfinished, key=lambda t: t["percentDone"], reverse=False)[:60]:
             print(f"{t['percentDone']:>4.0%} {state[t['status']]:<12} {t['rateDownload'] / 1e6:6.1f} MB/s  "
                   f"{t['name']}  {t['errorString']}")
-        print(f"({len(torrents)} torrents)")
     except Exception as error:
         print("unavailable:", type(error).__name__)
     print("--- sabnzbd")
