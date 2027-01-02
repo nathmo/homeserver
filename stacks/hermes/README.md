@@ -35,6 +35,11 @@ in `/srv/appdata/hermes` that you would not give to it.
 Your chat with the bot goes through Telegram's servers, so whatever it quotes
 from your notes or messages leaves the house.
 
+## Calendar and contacts
+`bin/hermes-dav-setup` creates the Radicale account `iris`, which can read and
+edit items of `nathann` but not delete whole collections
+(stacks/calendar/config/rights; restart radicale after changing it).
+
 ## Config
 `/srv/appdata/hermes/config.yaml` and `SOUL.md` are seeded from this folder once,
 then yours. Restart the `hermes` container after editing.

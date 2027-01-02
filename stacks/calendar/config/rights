@@ -1,0 +1,28 @@
+# Who may touch what. Everyone: their own data (as rights type owner_only did).
+[root]
+user: .+
+collection:
+permissions: R
+
+[principal]
+user: .+
+collection: {user}
+permissions: RW
+
+[collections]
+user: .+
+collection: {user}/[^/]+
+permissions: rw
+
+# The assistant (stacks/hermes): read and edit the items in nathann's calendars
+# and address book. Listed by name, so it cannot create new ones (add a new
+# calendar here to share it); d = cannot delete a whole collection.
+[iris-principal]
+user: iris
+collection: nathann
+permissions: R
+
+[iris-collections]
+user: iris
+collection: nathann/(taches|nathana|nathann-perso|anniversaires|college-ghm|45ec8217-5b3b-56df-33df-e171bff8fe22)
+permissions: rwd

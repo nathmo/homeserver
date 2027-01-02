@@ -7,4 +7,5 @@ htpasswd_encryption = autodetect
 [storage]
 filesystem_folder = /data/collections
 [rights]
-type = owner_only
+type = from_file
+file = /config/rights

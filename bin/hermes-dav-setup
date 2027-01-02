@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Usage (on nautilus): bin/hermes-dav-setup
+# Creates (or resets) the Radicale account "iris" with the password in
+# stacks/hermes/.env. What it may touch: stacks/calendar/config/rights.
+# Remove access: delete the "iris:" line from /srv/appdata/calendar/auth/users.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+F=/srv/appdata/calendar/auth/users
+pw=$(grep -m1 '^IRIS_DAV_PASSWORD=' stacks/hermes/.env | cut -d= -f2-)
+[[ -n $pw ]] || { echo "IRIS_DAV_PASSWORD missing: run bin/gen-secrets" >&2; exit 1; }
+cp -p "$F" "$F.bak"
+{ grep -v '^iris:' "$F.bak"; printf 'iris:%s\n' "$(openssl passwd -apr1 -stdin <<<"$pw")"; } > "$F"
+echo "account iris ready"

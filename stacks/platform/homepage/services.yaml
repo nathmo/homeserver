@@ -50,7 +50,7 @@
 
 - Search:
     - Open WebUI:     { href: https://ai.home.aperture.blue, icon: open-webui.svg, description: "ai.home.aperture.blue", server: local, container: open-webui }
-    - Iris:           { href: https://iris.home.aperture.blue, icon: mdi-robot-happy, description: "iris.home.aperture.blue", server: local, container: hermes }
+    - Iris:           { href: https://iris.home.aperture.blue, icon: /icons/iris.png, description: "iris.home.aperture.blue", server: local, container: hermes }
     - SearXNG:        { href: https://search.home.aperture.blue, icon: searxng.svg, description: "search.home.aperture.blue", server: local, container: searxng }
     - Kiwix:          { href: https://wiki.home.aperture.blue, icon: kiwix.svg, description: "wiki.home.aperture.blue", server: local, container: kiwix }
 

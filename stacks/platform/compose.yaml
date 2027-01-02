@@ -13,6 +13,7 @@ services:
       PGID: ${DOCKER_GID:-113}   # docker group: lets Homepage read the socket for status dots
     volumes:
       - /srv/appdata/platform/homepage:/app/config
+      - /srv/appdata/platform/homepage-icons:/app/public/icons:ro   # own images, not in git
       - /srv/homelab/stacks/platform/homepage/settings.yaml:/app/config/settings.yaml:ro
       - /srv/homelab/stacks/platform/homepage/services.yaml:/app/config/services.yaml:ro
       - /srv/homelab/stacks/platform/homepage/widgets.yaml:/app/config/widgets.yaml:ro
