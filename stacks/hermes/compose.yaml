@@ -6,6 +6,8 @@ networks:
   internal: {}                   # internet + LAN
   llm: { external: true }        # Ollama
   reader: {}                     # hermes -> matrix-reader
+  web: {}                        # hermes-web -> hermes dashboard
+  proxy: { external: true }      # Traefik -> hermes-web; hermes is NOT on it
   matrix:                        # matrix-reader -> synapse; hermes is NOT on it
     name: matrix_internal
     external: true
@@ -43,6 +45,11 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS:-}
       OBSIDIAN_VAULT_PATH: /vault
+      HERMES_DASHBOARD: "1"      # web dashboard on :9119, behind its own login
+      HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
+      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${IRIS_DASHBOARD_PASSWORD}
+      HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${IRIS_DASHBOARD_SECRET}
+      HERMES_DASHBOARD_PUBLIC_URL: https://iris.${DOMAIN}
     volumes:
       - /srv/appdata/hermes:/opt/data
       - /mnt/data/notes:/vault
@@ -50,7 +57,20 @@ services:
     shm_size: 1g                 # its headless browser
     cpus: 6
     mem_limit: 8g
-    networks: [internal, llm, reader]
+    networks: [internal, llm, reader, web]
+  hermes-web:
+    # Relay for Traefik, so hermes stays off the network of the other web apps.
+    image: nginx:1.30-alpine
+    container_name: hermes-web
+    restart: unless-stopped
+    volumes:
+      - /srv/homelab/stacks/hermes/web.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [proxy, web]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.iris.rule: Host(`iris.${DOMAIN}`)
+      traefik.http.services.iris.loadbalancer.server.port: "80"
   matrix-reader:
     # Holds the Matrix access token so the agent never sees it, and lets only
     # reading requests through.
