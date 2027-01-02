@@ -69,9 +69,11 @@ def results(args):
 
 
 def search(args):
-    rows = check(call("/search", {"value": f"*{args.text}*"}, post=True)) or []
-    for row in show(rows, args):
-        print(" | ".join(html.unescape(str(v))[:200] for v in row[:8]))
+    # SpiderFoot wants two criteria and answers nothing to a text alone: one search per scan.
+    rows = [(scan[1], row) for scan in call("/scanlist")
+            for row in check(call("/search", {"id": scan[0], "value": f"*{args.text}*"}, post=True)) or []]
+    for name, row in show(rows, args):
+        print(f"{name}: " + " | ".join(html.unescape(str(v))[:200] for v in row[:8]))
 
 
 def stop(args):

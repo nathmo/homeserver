@@ -45,7 +45,7 @@ files at https://osint.home.aperture.blue.
     $S results <id> --type EMAILADDR                     # types are listed by status
     $S results <id> --limit 100 --offset 100
     $S search example.com                                # across all scans
-    $S stop <id>
+    $S stop <id>                                         # takes a few minutes: ABORT-REQUESTED, then ABORTED
     $S delete <id>
 
 Web UI for the user: https://spiderfoot.home.aperture.blue.
