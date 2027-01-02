@@ -4,7 +4,7 @@
 Run as root by hermes-monitor (forced SSH command). Nothing here writes, and
 credentials are kept out on a best-effort basis: secret-looking paths, tables and
 columns are refused, and output is masked."""
-import base64, json, os, re, shlex, sqlite3, stat, subprocess, sys, time, urllib.request, urllib.error
+import base64, hashlib, http.client, json, os, ssl, re, shlex, sqlite3, stat, subprocess, sys, time, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 
 ROOTS = ("/srv/homelab", "/srv/appdata", "/srv/models", "/var/log", "/etc", "/mnt/data", "/mnt/scratch")
@@ -33,6 +33,7 @@ SQLITE = {
 SONARR_DB = "jellyfin/sonarr/sonarr.db"
 POSTGRES = {"paperless": "paperless-db", "immich": "immich_postgres", "artex": "artex-db"}
 LIMIT = 200
+UNIFI_HOST = "192.168.3.1"
 
 
 def die(message):
@@ -251,7 +252,51 @@ def downloads():
         print("unavailable:", type(error).__name__)
 
 
-COMMANDS = {"ls": ls, "read": read, "find": find, "search": search, "sql": sql, "downloads": downloads}
+UNIFI = "/etc/hermes-unifi.credentials"   # USER, PASSWORD, FINGERPRINT; root only
+
+
+def unifi_get():
+    """Log in to the UniFi gateway (a view-only local account) and return a getter."""
+    with open(UNIFI) as handle:
+        cred = dict(line.split("=", 1) for line in handle.read().split())
+    link = http.client.HTTPSConnection(UNIFI_HOST, context=ssl._create_unverified_context(), timeout=20)
+    link.connect()              # self-signed: pin the certificate before sending the password
+    if hashlib.sha256(link.sock.getpeercert(binary_form=True)).hexdigest() != cred["FINGERPRINT"]:
+        die("the gateway's certificate changed; not sending the password")
+    link.request("POST", "/api/auth/login", json.dumps({"username": cred["USER"], "password": cred["PASSWORD"]}),
+                 {"Content-Type": "application/json"})
+    reply = link.getresponse()
+    reply.read()
+    if reply.status != 200:
+        die(f"gateway login failed ({reply.status})")
+    cookie = reply.getheader("Set-Cookie").split(";")[0]
+
+    def fetch(path):
+        link.request("GET", "/proxy/network/api/s/default/" + path, headers={"Cookie": cookie})
+        return json.loads(link.getresponse().read())["data"]
+
+    return fetch
+
+
+def unifi(what="status"):
+    # Only listed fields are printed: the raw answers hold Wi-Fi keys and device passwords.
+    views = {
+        "status": ("stat/health", ("subsystem", "status", "wan_ip", "isp_name", "latency", "uptime", "num_sta",
+                                   "num_adopted", "num_disconnected", "xput_down", "xput_up", "drops")),
+        "devices": ("stat/device", ("name", "model", "ip", "mac", "state", "version", "uptime", "num_sta", "upgradable")),
+        "clients": ("stat/sta", ("name", "hostname", "ip", "mac", "oui", "network", "essid", "is_wired", "signal",
+                                 "uptime", "rx_bytes", "tx_bytes")),
+    }
+    if what not in views:
+        die("unifi status | devices | clients")
+    path, fields = views[what]
+    rows = unifi_get()(path)
+    for row in rows[:LIMIT]:
+        print("  ".join(f"{k}={row[k]}" for k in fields if row.get(k) not in (None, "")))
+    print(f"({len(rows)} rows)")
+
+
+COMMANDS = {"unifi": unifi, "ls": ls, "read": read, "find": find, "search": search, "sql": sql, "downloads": downloads}
 
 if __name__ == "__main__":
     line = sys.argv[1]

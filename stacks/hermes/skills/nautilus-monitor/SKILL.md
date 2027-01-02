@@ -1,6 +1,6 @@
 ---
 name: nautilus-monitor
-description: Check and debug the home server nautilus (containers, logs, disks, ZFS, services, GPU, downloads, files, databases) over a read-only SSH channel. Cannot change anything.
+description: Check and debug the home server nautilus (containers, logs, disks, ZFS, services, GPU, downloads, files, databases) and the home network (UniFi) over a read-only SSH channel. Cannot change anything.
 version: 1.0.0
 ---
 
@@ -19,6 +19,8 @@ Run with the terminal tool:
     sh $N search /var/log 'out of memory'
     sh $N read /srv/homelab/stacks/jellyfin/compose.yaml
     sh $N sql list
+    sh $N unifi status                   # internet and network health
+    sh $N unifi clients                  # who is connected (also: devices)
     sh $N sql radarr 'select name from sqlite_master where type="table"'
 
 Quote the whole argument of a command that has spaces or quotes. Files and

@@ -31,6 +31,7 @@ Read-only commands:
   read <file> [from] [n]  lines of a file; from=-100 = the last 100
   find <dir> <regex>      file names
   search <dir> <regex>    inside files
+  unifi status|devices|clients   the network, from the UniFi gateway
   sql list                databases
   sql <db> <SELECT ...>   read-only query (credential tables refused)
 Quote paths with spaces.
@@ -40,7 +41,7 @@ HELP
 [[ ${1:-} != *$'\n'* ]] || die "one line only"
 read -ra a <<< "${1:-help}"
 case ${a[0]:-} in
-  ls|read|find|search|sql|downloads) exec /usr/local/sbin/hermes-read "$1" ;;
+  ls|read|find|search|sql|downloads|unifi) exec /usr/local/sbin/hermes-read "$1" ;;
 esac
 (( ${#a[@]} <= 3 )) || die "too many words"
 cmd=${a[0]:-help} arg=${a[1]:-}
